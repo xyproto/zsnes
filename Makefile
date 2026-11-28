@@ -255,7 +255,7 @@ ifeq ($(strip $(CROSS_SYSROOT)),)
 CROSS_SYSROOT := $(wildcard /usr/$(CROSS_TRIPLE))
 endif
 ifneq ($(strip $(CROSS_SYSROOT)),)
-export PKG_CONFIG_LIBDIR := $(CROSS_SYSROOT)/lib/pkgconfig:$(CROSS_SYSROOT)/lib/$(CROSS_TRIPLE)/pkgconfig:/usr/lib/$(CROSS_TRIPLE)/pkgconfig:/usr/share/pkgconfig
+export PKG_CONFIG_LIBDIR := $(CROSS_SYSROOT)/usr/lib/pkgconfig:$(CROSS_SYSROOT)/usr/share/pkgconfig:$(CROSS_SYSROOT)/lib/pkgconfig:$(CROSS_SYSROOT)/lib/$(CROSS_TRIPLE)/pkgconfig:/usr/lib/$(CROSS_TRIPLE)/pkgconfig:/usr/share/pkgconfig
 export PKG_CONFIG_PATH :=
 PKG_CONFIG_ENV := PKG_CONFIG_LIBDIR='$(PKG_CONFIG_LIBDIR)' PKG_CONFIG_PATH=''
 ifeq ($(shell command -v $(PKG_CONFIG) >/dev/null 2>&1 && echo yes),)
@@ -778,7 +778,7 @@ else
 SRCS += mmlib/linux.c
 
 ifdef WITH_OPENGL
-LDFLAGS += -lGL
+LDFLAGS += -lOpenGL
 endif
 endif
 else
@@ -786,7 +786,7 @@ SRCS += mmlib/linux.c
 
 
 ifdef WITH_OPENGL
-LDFLAGS += -lGL
+LDFLAGS += -lOpenGL
 endif
 
 endif
