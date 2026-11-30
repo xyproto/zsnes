@@ -1,5 +1,5 @@
 Name:           zsnes
-Version:        2.3.10
+Version:        2.3.11
 Release:        1%{?dist}
 Summary:        ZSNES Super Nintendo emulator
 
@@ -45,6 +45,7 @@ BuildRequires:  python3
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  pkgconfig(ao)
 BuildRequires:  pkgconfig(gl)
+BuildRequires:  pkgconfig(opengl)
 BuildRequires:  pkgconfig(libpipewire-0.3)
 BuildRequires:  pkgconfig(libpng)
 BuildRequires:  pkgconfig(sdl3)
@@ -205,6 +206,12 @@ grep -q '<binary>zsnes</binary>' \
 %{_mandir}/man1/zsnes.1*
 
 %changelog
+* Mon Nov 30 2026 Reaper <JohnGrimmReaper@disroot.org> - 2.3.11-1
+- New upstream release 2.3.11.
+- Extend pkg-config search paths for cross builds.
+- Link against libOpenGL instead of libGL; require pkgconfig(opengl)
+  while retaining the GL headers.
+
 * Wed Nov 25 2026 Reaper <JohnGrimmReaper@disroot.org> - 2.3.10-1
 - New upstream release 2.3.10.
 - Add native Windows ARM64 builds using MSYS2 CLANGARM64.

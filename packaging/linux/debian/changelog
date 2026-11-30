@@ -1,3 +1,12 @@
+zsnes (2.3.11-1) unstable; urgency=medium
+
+  * New upstream release 2.3.11.
+  * Extend pkg-config search paths for cross builds.
+  * Link against libOpenGL instead of libGL; add libopengl-dev to
+    Build-Depends while retaining the GL headers.
+
+ -- Reaper <JohnGrimmReaper@disroot.org>  Mon, 30 Nov 2026 16:47:05 +0000
+
 zsnes (2.3.10-1) unstable; urgency=medium
 
   * New upstream release 2.3.10.
