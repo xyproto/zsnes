@@ -1895,6 +1895,131 @@ unsigned char prevKeep4_3Ratio = 0;
 static unsigned char prevsync = 0;
 char CheckOGLMode(void);
 
+static void VideoModeSize(u4 const mode, uint32_t* const w, uint32_t* const h)
+{
+    *w = 256;
+    *h = 224;
+    switch (mode) {
+    case 2:
+    case 3:
+    case 6:
+        *w = NTSCFilter ? 602 : 512;
+        *h = NTSCFilter ? 446 : 448;
+        break;
+    case 4:
+    case 7:
+    case 8:
+        *w = 640;
+        *h = 480;
+        break;
+    case 9:
+        *w = 640;
+        *h = 560;
+        break;
+    case 10:
+        *w = 768;
+        *h = 672;
+        break;
+    case 11:
+    case 12:
+        *w = 800;
+        *h = 600;
+        break;
+    case 13:
+        *w = 896;
+        *h = 784;
+        break;
+    case 14:
+    case 15:
+        *w = 1024;
+        *h = 768;
+        break;
+    case 16:
+        *w = 1024;
+        *h = 896;
+        break;
+    case 17:
+        *w = 1280;
+        *h = 960;
+        break;
+    case 18:
+        *w = 1280;
+        *h = 1024;
+        break;
+    case 19:
+        *w = 1600;
+        *h = 1200;
+        break;
+    case 20:
+    case 21:
+    case 22:
+        *w = CustomResX;
+        *h = CustomResY;
+        break;
+    }
+}
+
+static int VideoModeFits(u4 const mode, SDL_Rect const* const r)
+{
+    uint32_t w, h;
+
+    VideoModeSize(mode, &w, &h);
+    return (int)w <= r->w && (int)h <= r->h - r->h / 16;
+}
+
+static void FitWindowedMode(void)
+{
+#ifdef __OPENGL__
+    static u1 const gl_modes[] = { 16, 15, 13, 12, 10, 9, 8, 6, 5 };
+    size_t i;
+#endif
+    SDL_DisplayID d = 0;
+    SDL_Rect r;
+
+    if (GUIWFVID[cvidmode]) {
+        return;
+    }
+    if (sdl_window) {
+        d = SDL_GetDisplayForWindow(sdl_window);
+    }
+    if (!d) {
+        if (!sdl_displays) {
+            RefreshMonitors();
+        }
+        if (sdl_display_count > 0) {
+            d = sdl_displays[VideoMonitorSelected()];
+        }
+    }
+    if (!d || !SDL_GetDisplayUsableBounds(d, &r) || r.w <= 0 || r.h <= 0 || VideoModeFits(cvidmode, &r)) {
+        return;
+    }
+#ifdef __OPENGL__
+    if (cvidmode == 20 || cvidmode == 21) {
+        int const maxh = r.h - r.h / 16;
+
+        if ((int)CustomResX * maxh > (int)CustomResY * r.w) {
+            CustomResY = CustomResY * r.w / CustomResX;
+            CustomResX = r.w;
+        } else {
+            CustomResX = CustomResX * maxh / CustomResY;
+            CustomResY = maxh;
+        }
+        return;
+    }
+    if (CheckOGLMode()) {
+        for (i = 0; i < sizeof(gl_modes); i++) {
+            if (VideoModeFits(gl_modes[i], &r)) {
+                cvidmode = gl_modes[i];
+                return;
+            }
+        }
+        cvidmode = 5;
+        return;
+    }
+#endif
+    cvidmode = VideoModeFits(2, &r) ? 2 : 0;
+}
+
 void initwinvideo(void)
 {
     // A failed mode change leaves no window at all, so keep somewhere to
@@ -1903,6 +2028,7 @@ void initwinvideo(void)
     uint32_t newmode = 0;
 
     init_hqNx();
+    FitWindowedMode();
 
     if ((CurMode != cvidmode) || (prevNTSCMode != NTSCFilter) || (changeRes) || (prevKeep4_3Ratio != Keep4_3Ratio)
         || (prevsync != vsyncon && !VideoSettingsLive())) {
@@ -1932,78 +2058,7 @@ void initwinvideo(void)
         } // set it to the default 512x448 W
 #endif
 
-        switch (cvidmode) {
-        default:
-        case 0:
-        case 1:
-            WindowWidth = 256;
-            WindowHeight = 224;
-            break;
-        case 2:
-        case 3:
-        case 6:
-            if (NTSCFilter) {
-                WindowWidth = 602;
-                WindowHeight = 446;
-            } else {
-                WindowWidth = 512;
-                WindowHeight = 448;
-            }
-            break;
-        case 4:
-        case 7:
-        case 8:
-            WindowWidth = 640;
-            WindowHeight = 480;
-            break;
-        case 9:
-            WindowWidth = 640;
-            WindowHeight = 560;
-            break;
-        case 10:
-            WindowWidth = 768;
-            WindowHeight = 672;
-            break;
-        case 11:
-        case 12:
-            WindowWidth = 800;
-            WindowHeight = 600;
-            break;
-        case 13:
-            WindowWidth = 896;
-            WindowHeight = 784;
-            break;
-        case 14:
-        case 15:
-            WindowWidth = 1024;
-            WindowHeight = 768;
-            break;
-        case 16:
-            WindowWidth = 1024;
-            WindowHeight = 896;
-            break;
-        case 17:
-            WindowWidth = 1280;
-            WindowHeight = 960;
-            break;
-        case 18:
-            WindowWidth = 1280;
-            WindowHeight = 1024;
-            break;
-        case 19:
-            WindowWidth = 1600;
-            WindowHeight = 1200;
-            break;
-        case 20:
-            // Variable ODR
-        case 21:
-            // Variable ODS
-        case 22:
-            // Custom Res
-            WindowWidth = CustomResX;
-            WindowHeight = CustomResY;
-            break;
-        }
+        VideoModeSize(cvidmode, &WindowWidth, &WindowHeight);
         adjustMouseXScale();
         adjustMouseYScale();
     }
@@ -2078,6 +2133,7 @@ int TryToggleFullScreen(void)
         return 0;
     }
 
+    FitWindowedMode();
     FullScreen = GUIWFVID[cvidmode];
 
     // Wayland resizes the GL surface rather than recreating it, so resizing in
@@ -2099,76 +2155,7 @@ int TryToggleFullScreen(void)
 
     CurMode = cvidmode;
 
-    // Compute WindowWidth/WindowHeight for the new mode
-    WindowWidth = 256;
-    WindowHeight = 224;
-    switch (cvidmode) {
-    default:
-    case 0:
-    case 1:
-        break;
-    case 2:
-    case 3:
-    case 6:
-        if (NTSCFilter) {
-            WindowWidth = 602;
-            WindowHeight = 446;
-        } else {
-            WindowWidth = 512;
-            WindowHeight = 448;
-        }
-        break;
-    case 4:
-    case 7:
-    case 8:
-        WindowWidth = 640;
-        WindowHeight = 480;
-        break;
-    case 9:
-        WindowWidth = 640;
-        WindowHeight = 560;
-        break;
-    case 10:
-        WindowWidth = 768;
-        WindowHeight = 672;
-        break;
-    case 11:
-    case 12:
-        WindowWidth = 800;
-        WindowHeight = 600;
-        break;
-    case 13:
-        WindowWidth = 896;
-        WindowHeight = 784;
-        break;
-    case 14:
-    case 15:
-        WindowWidth = 1024;
-        WindowHeight = 768;
-        break;
-    case 16:
-        WindowWidth = 1024;
-        WindowHeight = 896;
-        break;
-    case 17:
-        WindowWidth = 1280;
-        WindowHeight = 960;
-        break;
-    case 18:
-        WindowWidth = 1280;
-        WindowHeight = 1024;
-        break;
-    case 19:
-        WindowWidth = 1600;
-        WindowHeight = 1200;
-        break;
-    case 20:
-    case 21:
-    case 22:
-        WindowWidth = CustomResX;
-        WindowHeight = CustomResY;
-        break;
-    }
+    VideoModeSize(cvidmode, &WindowWidth, &WindowHeight);
 
     SDL_SetWindowFullscreen(sdl_window, FullScreen ? true : false);
 
