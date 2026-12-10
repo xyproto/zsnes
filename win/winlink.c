@@ -20,6 +20,7 @@
 #include "../c_intrf.h"
 #include "../gui/c_gui.h"
 #include "../gui/guimouse.h"
+#include "../gui/mouse_scale.h"
 #include "../link.h"
 #include "../types.h"
 #include "../ui.h"
@@ -85,13 +86,15 @@ DEVMODE mode;
 HWND DebugWindowHandle;
 
 float MouseMinX = 0;
-float MouseMaxX = 256;
+float MouseMaxX = 255;
 float MouseMinY = 0;
 float MouseMaxY = 223;
 float MouseX;
 float MouseY;
 static float WinMouseMoveX;
 static float WinMouseMoveY;
+static float GUIMouseMoveFracX;
+static float GUIMouseMoveFracY;
 BYTE MouseButtonPressed;
 BYTE IsActivated = 1;
 BYTE PrevRes = 0;
@@ -2454,7 +2457,7 @@ void WinUpdateDevices(void)
 s4 GetMouseX(void)
 {
     InputRead();
-    MouseX += WinMouseMoveX / MouseSensitivity;
+    MouseX += ScaleGUIMouseMotion(WinMouseMoveX / MouseSensitivity, 256, WindowWidth);
 
     if (MouseX > MouseMaxX) {
         MouseX = MouseMaxX;
@@ -2488,7 +2491,7 @@ s4 GetMouseX(void)
 
 s4 GetMouseY(void)
 {
-    MouseY += WinMouseMoveY / MouseSensitivity;
+    MouseY += ScaleGUIMouseMotion(WinMouseMoveY / MouseSensitivity, 224, WindowHeight);
 
     if (MouseY > MouseMaxY) {
         MouseY = MouseMaxY;
@@ -2523,11 +2526,21 @@ s4 GetMouseY(void)
 
 s4 GetMouseMoveX(void)
 {
+    if (GUIOn2) {
+        return AccumulateGUIMouseMotion(
+            ScaleGUIMouseMotion(WinMouseMoveX / MouseSensitivity, 256, WindowWidth),
+            &GUIMouseMoveFracX);
+    }
     return ((int)WinMouseMoveX / MouseSensitivity);
 }
 
 s4 GetMouseMoveY(void)
 {
+    if (GUIOn2) {
+        return AccumulateGUIMouseMotion(
+            ScaleGUIMouseMotion(WinMouseMoveY / MouseSensitivity, 224, WindowHeight),
+            &GUIMouseMoveFracY);
+    }
     return ((int)WinMouseMoveY / MouseSensitivity);
 }
 

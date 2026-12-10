@@ -904,7 +904,6 @@ static void GUICheatKeys(char dh, char al)
 static void GUIGUIOptnsKeys(char dh)
 {
     dh = ToUpperASM(dh);
-    GUIKeyCheckbox(&mousewrap, 'M', dh);
     GUIKeyCheckbox(&mouseshad, 'S', dh);
     GUIKeyCheckbox(&esctomenu, 'G', dh);
     GUIKeyCheckbox(&savewinpos, 'W', dh);

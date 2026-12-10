@@ -1443,7 +1443,6 @@ static void DisplayGUIOptnsClick(void)
     GUIClickCButton(eax, edx, 12, 23, &GUIRClick); // Checkboxes
     GUIClickCButton(eax, edx, 12, 33, &lhguimouse);
     GUIClickCButton(eax, edx, 12, 43, &mouseshad);
-    GUIClickCButton(eax, edx, 12, 53, &mousewrap);
 
     GUIClickCButton(eax, edx, 129, 23, &esctomenu);
     GUIClickCButton(eax, edx, 129, 33, &JoyPad1Move);
@@ -2201,12 +2200,7 @@ static void ProcessMouseButtons(void)
         }
 
         case 1: {
-        hold:
             if (GUImouseposy < 16) {
-                if (mousewrap & 1) {
-                    GUImouseposy += 224 - 16;
-                    goto hold;
-                }
                 GUImouseposy = 16;
             }
             u1 const id = GUIwinorder[GUIwinptr - 1];
@@ -2501,50 +2495,25 @@ void ProcessMouse(void)
         LastHoldEnable = GUIHold;
     }
     MouseMoveOkay = 0;
-    u4 buttons = Get_MouseData() & 0xFFFF;
+    u4 const data = Get_MouseData();
+    u4 buttons = data & 0xFFFF;
+    u2 x = data >> 16 & 0xFF;
+    u2 y = data >> 24;
     if (lhguimouse == 1)
         buttons = SwapMouseButtons(buttons);
     mousebuttonstat = buttons;
     if (lastmouseholded != 0 && !(buttons & 0x01)) {
         lastmouseholded = 0;
         Set_MousePosition(GUImouseposx, GUImouseposy);
+        x = GUImouseposx;
+        y = GUImouseposy;
     }
-    if (mousewrap == 1) {
-        u4 const delta = Get_MousePositionDisplacement();
-
-        u2 x = GUImouseposx + delta;
-        while (x & 0x8000)
-            x += 256;
-        while (x > 255)
-            x -= 256;
-        GUImouseposx = x;
-
-        u2 y = GUImouseposy + (delta >> 16);
-        while (y & 0x8000)
-            y += 224;
-        while (y > 223)
-            y -= GUIHold == 1 ? 224 - 16 : 224;
-        GUImouseposy = y;
-
-        if (delta != 0)
-            MouseMoveOkay = 1;
-    } else {
-        u4 const data = Get_MouseData();
-        u2 x = data >> 16 & 0xFF;
-        u2 y = data >> 24;
-        if (GUImouseposx != x || GUImouseposy != y)
-            MouseMoveOkay = 1;
-        if (x & 0x8000)
-            x = 0;
-        if (x > 255)
-            x = 255;
-        GUImouseposx = x;
-        if (y & 0x8000)
-            y = 0;
-        if (y > 223)
-            y = 100;
-        GUImouseposy = y;
-    }
+    if (y > 223)
+        y = 223;
+    if (GUImouseposx != x || GUImouseposy != y)
+        MouseMoveOkay = 1;
+    GUImouseposx = x;
+    GUImouseposy = y;
     ProcessMouseButtons();
 }
 

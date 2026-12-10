@@ -1945,7 +1945,6 @@ void DisplayGUIOptns(void)
     GUIDisplayCheckboxu(10, 12, 23, &GUIRClick, "RCLICK OPENS GUI", 1);
     GUIDisplayCheckboxu(10, 12, 33, &lhguimouse, "SWAP L/R MBUTTONS", 6);
     GUIDisplayCheckboxu(10, 12, 43, &mouseshad, "SHOW MOUSE SHADOW", 0);
-    GUIDisplayCheckboxu(10, 12, 53, &mousewrap, "MICE WRAP GUI WIN", 0);
 #ifdef __WIN32__
     GUIDisplayCheckboxu(10, 12, 63, &TrapMouseCursor, "TRAP MOUSE CURSOR", 3);
     GUIDisplayCheckboxu(10, 12, 73, &MouseWheel, "WHEEL MICE SCROLL", 1);

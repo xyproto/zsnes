@@ -14,6 +14,7 @@
 #include "../gui/gui.h"
 #include "../gui/guifuncs.h"
 #include "../gui/guimouse.h"
+#include "../gui/mouse_scale.h"
 #include "../initc.h"
 #include "../intrf.h"
 #include "../link.h"
@@ -317,6 +318,7 @@ static int MouseMove2X, MouseMove2Y;
 /* Sub-pixel motion carried over; touchpads move in steps below one pixel. */
 static float MouseFracX, MouseFracY;
 static float MouseMoveFracX, MouseMoveFracY;
+static float GUIMouseMoveFracX, GUIMouseMoveFracY;
 u1 MouseButton;
 static float MouseXScale = 1.0;
 static float MouseYScale = 1.0;
@@ -359,6 +361,19 @@ static void adjustMouseXScale(void)
 static void adjustMouseYScale(void)
 {
     MouseYScale = (MouseMaxY - MouseMinY) / ((float)WindowHeight);
+}
+
+static bool GetMouseWindowSize(int* width, int* height)
+{
+    if (!SDL_GetWindowSize(sdl_window, width, height)) {
+        fprintf(stderr, "Could not get mouse window size: %s\n", SDL_GetError());
+        return false;
+    }
+    if (*width <= 0 || *height <= 0) {
+        fprintf(stderr, "Invalid mouse window size: %d x %d\n", *width, *height);
+        return false;
+    }
+    return true;
 }
 
 #ifdef __OPENGL__
@@ -587,16 +602,15 @@ int Main_Proc(void)
 
         case SDL_EVENT_MOUSE_MOTION:
             if (FullScreen) {
-                int dx, dy;
+                int width, height;
 
-                MouseFracX += event.motion.xrel;
-                MouseFracY += event.motion.yrel;
-                dx = (int)MouseFracX;
-                dy = (int)MouseFracY;
-                MouseFracX -= (float)dx;
-                MouseFracY -= (float)dy;
-                MouseX += dx;
-                MouseY += dy;
+                if (!GetMouseWindowSize(&width, &height)) {
+                    break;
+                }
+                MouseX += AccumulateGUIMouseMotion(
+                    ScaleGUIMouseMotion(event.motion.xrel, 256, width), &MouseFracX);
+                MouseY += AccumulateGUIMouseMotion(
+                    ScaleGUIMouseMotion(event.motion.yrel, 224, height), &MouseFracY);
             } else {
                 /* Absolute, so the origin has to come back in: the scale is
                    the *span* over the window, and a slider drag narrows that
@@ -2694,12 +2708,21 @@ s4 GetMouseMoveX(void)
 {
     float fx = 0.0f, fy = 0.0f;
     SDL_GetRelativeMouseState(&fx, &fy);
-    fx += MouseMoveFracX;
-    fy += MouseMoveFracY;
-    MouseMove2X = (int)fx;
-    MouseMove2Y = (int)fy;
-    MouseMoveFracX = fx - (float)MouseMove2X;
-    MouseMoveFracY = fy - (float)MouseMove2Y;
+    if (GUIOn2) {
+        int width, height;
+
+        if (!GetMouseWindowSize(&width, &height)) {
+            MouseMove2Y = 0;
+            return 0;
+        }
+        MouseMove2X = AccumulateGUIMouseMotion(
+            ScaleGUIMouseMotion(fx, 256, width), &GUIMouseMoveFracX);
+        MouseMove2Y = AccumulateGUIMouseMotion(
+            ScaleGUIMouseMotion(fy, 224, height), &GUIMouseMoveFracY);
+    } else {
+        MouseMove2X = AccumulateGUIMouseMotion(fx, &MouseMoveFracX);
+        MouseMove2Y = AccumulateGUIMouseMotion(fy, &MouseMoveFracY);
+    }
     return (MouseMove2X);
 }
 

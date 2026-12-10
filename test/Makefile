@@ -72,6 +72,7 @@ VCACHE    := zsnes_vcache_test
 SPRITES   := zsnes_sprites_test
 HQX       := zsnes_hqx_test
 FILTER    := zsnes_filter_test
+MOUSE_SCALE := zsnes_mouse_scale_test
 SRC       := main.c
 NETPLAY_SRC := netplay_test.c ../net/packet.c ../net/znp.c ../unix/net_transport.c
 ST10_SRC  := st10_test.c
@@ -86,6 +87,7 @@ VCACHE_SRC := vcache_test.c
 SPRITES_SRC := sprites_test.c
 HQX_SRC   := hqx_test.c
 FILTER_SRC := filter_test.c ../video/filter.c ../video/c_hqx.c ../video/2xsaiw.c ../video/ntsc.c
+MOUSE_SCALE_SRC := mouse_scale_test.c
 C4        := zsnes_c4_test
 C4_SRC    := c4proc_test.c
 MODE7     := zsnes_mode716b_test
@@ -117,7 +119,7 @@ OBJS      := $(PBUILD)/zpath.o
 
 .PHONY: all run clean spc64
 
-all: $(BIN) $(NETPLAY) $(ST10) $(ST11) $(OBC1) $(MSU1) $(DSP2) $(SAI) $(SA1) $(SPC7110) $(VCACHE) $(SPRITES) $(HQX) $(FILTER) $(C4) $(MODE7) $(ASMDATA) $(SAVELOAD)
+all: $(BIN) $(NETPLAY) $(ST10) $(ST11) $(OBC1) $(MSU1) $(DSP2) $(SAI) $(SA1) $(SPC7110) $(VCACHE) $(SPRITES) $(HQX) $(FILTER) $(C4) $(MODE7) $(ASMDATA) $(SAVELOAD) $(MOUSE_SCALE)
 
 $(BIN): $(SRC) zstest.h $(OBJS)
 	$(CC) $(CFLAGS) $(SRC) $(OBJS) $(NOPIE) $(GCSECT) -o $(BIN)
@@ -178,6 +180,9 @@ $(HQX): $(HQX_SRC) zstest.h ../video/c_hqx.c $(PBUILD)/zpath.o
 $(FILTER): $(FILTER_SRC) zstest.h ../video/filter.h $(PBUILD)/zpath.o
 	$(CC) $(CFLAGS) -I$(PBUILD) $(FILTER_SRC) $(NOPIE) -lm -o $(FILTER)
 
+$(MOUSE_SCALE): $(MOUSE_SCALE_SRC) zstest.h ../gui/mouse_scale.h
+	$(CC) $(CFLAGS) $(MOUSE_SCALE_SRC) -o $(MOUSE_SCALE)
+
 $(SPRITES): $(SPRITES_SRC) zstest.h ../video/sprites.c
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(SPRITES_SRC) ../video/sprites.c $(NOPIE) $(GCSECT) -o $(SPRITES)
 
@@ -200,6 +205,7 @@ run: all
 	@./$(MODE7)
 	@./$(ASMDATA)
 	@./$(SAVELOAD)
+	@./$(MOUSE_SCALE)
 
 # The SPC700 core run at both word sizes and compared. Every other test here
 # builds -m32 only, where zreg and u4 are the same type, so a 64-bit width bug
@@ -219,6 +225,6 @@ else
 endif
 
 clean:
-	rm -f $(BIN) $(NETPLAY) $(ST10) $(ST11) $(OBC1) $(MSU1) $(DSP2) $(SAI) $(SA1) $(SPC7110) $(VCACHE) $(SPRITES) $(HQX) $(FILTER) $(C4) $(MODE7) $(ASMDATA) $(SAVELOAD)
+	rm -f $(BIN) $(NETPLAY) $(ST10) $(ST11) $(OBC1) $(MSU1) $(DSP2) $(SAI) $(SA1) $(SPC7110) $(VCACHE) $(SPRITES) $(HQX) $(FILTER) $(C4) $(MODE7) $(ASMDATA) $(SAVELOAD) $(MOUSE_SCALE)
 	rm -f zsnes_spc32_test zsnes_spc64_test
 	rm -fr $(PBUILD)

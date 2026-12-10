@@ -639,9 +639,6 @@ lhguimouse db 0
 mouseshad db 1
 
 @
-@ Wrap Mouse Cursor (0 = NO, 1 = Yes)
-@ If enabled, the cursor will wrap around to the other side.
-@ Only useful for Fullscreen modes.
 mousewrap db 0
 
 %ifdef __WIN32__
