@@ -7,8 +7,8 @@
 *.wav
 .vscode/
 build-align/
-build/
 build-win*/
+build/
 config.default
 include.txt
 parsegen
@@ -25,5 +25,6 @@ zfont.txt
 zinput.cfg
 zmovie.cfg
 zsnes
+zsnes*.zip
 zsnes.exe
 zsnesl.cfg
