@@ -1702,15 +1702,23 @@ BOOL InitJoystickInput(void)
     return TRUE;
 }
 
+static int stick_axis(SDL_Gamepad* gp, SDL_GamepadAxis left, SDL_GamepadAxis right)
+{
+    int const l = SDL_GetGamepadAxis(gp, left);
+    int const r = SDL_GetGamepadAxis(gp, right);
+
+    return abs(l) >= abs(r) ? l : r;
+}
+
 /* The SNES pad bits for a player, read straight from the player-th open
    gamepad. Returns 0 when there is no such gamepad, so callers can OR it in
    unconditionally. The layout is the one every SNES emulator uses: the face
-   buttons by position, shoulders and triggers both reaching L and R, and the
-   left stick standing in for the D-pad. */
+   buttons by position, shoulders and triggers both reaching L and R, and
+   either stick standing in for the D-pad. */
 u4 GamepadReadPlayer(u4 const player)
 {
     SDL_Gamepad* gp;
-    s2 lx, ly;
+    int x, y;
     u4 bits = 0;
 
     if (player < 1 || player > 5) {
@@ -1748,18 +1756,18 @@ u4 GamepadReadPlayer(u4 const player)
         bits |= 0x00100000; /* R */
     }
 
-    lx = SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX);
-    ly = SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTY);
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP) || ly < -joy_sensitivity) {
+    x = stick_axis(gp, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_RIGHTX);
+    y = stick_axis(gp, SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_RIGHTY);
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -joy_sensitivity) {
         bits |= 0x08000000; /* up */
     }
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || ly > joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > joy_sensitivity) {
         bits |= 0x04000000; /* down */
     }
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || lx < -joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -joy_sensitivity) {
         bits |= 0x02000000; /* left */
     }
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || lx > joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > joy_sensitivity) {
         bits |= 0x01000000; /* right */
     }
 
