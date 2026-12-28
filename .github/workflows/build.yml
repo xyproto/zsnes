@@ -376,16 +376,30 @@ jobs:
           sudo apt-get $APT_OPTS install -y \
             mingw-w64 \
             libz-mingw-w64-dev \
-            python3 pkg-config
+            python3 pkg-config cmake ninja-build git
+      - name: Build static SDL3
+        run: |
+          git clone --depth 1 --branch $SDL_TAG \
+            https://github.com/libsdl-org/SDL.git /tmp/SDL
+          for cpu in i686 x86_64; do
+            cmake -S /tmp/SDL -B /tmp/SDL/build-$cpu -GNinja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_TOOLCHAIN_FILE=/tmp/SDL/build-scripts/cmake-toolchain-mingw64-$cpu.cmake \
+              -DCMAKE_INSTALL_PREFIX=/usr/$cpu-w64-mingw32 \
+              -DCMAKE_INSTALL_LIBDIR=lib \
+              -DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF
+            cmake --build /tmp/SDL/build-$cpu --parallel
+            sudo cmake --install /tmp/SDL/build-$cpu
+          done
       - name: Build 32-bit
         run: |
           make clean
-          make win_i686 WITH_PNG=
+          make win_i686 WITH_PNG= WITH_SDL=yes
           test -f ./zsnes.exe
       - name: Build 64-bit
         run: |
           make clean
-          make win_x86_64 WITH_PNG=
+          make win_x86_64 WITH_PNG= WITH_SDL=yes
           test -f ./zsnes.exe
       - uses: actions/upload-artifact@v7
         with:

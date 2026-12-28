@@ -51,6 +51,11 @@ extern s4* GUIJT_currentcursloc;
 extern s4* GUIJT_currentviewloc;
 extern u4 GUIcurrentfilewin;
 
+#define KEY_USER_PLAYER(player) (1u << ((player) - 1))
+#define KEY_USER_PLAYERS 0x1Fu
+#define KEY_USER_HOTKEY 0x20u
+
+u4 KeyBindingUsers(u4 first, u4 count);
 void ClampKeyBindings(void);
 
 #endif

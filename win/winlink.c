@@ -2,7 +2,6 @@
 #define DIRECTSOUND_VERSION 0x0800
 #define __STDC_CONSTANT_MACROS
 #define COBJMACROS
-#define ANALOG_DEADZONE 16000
 
 #include <ctype.h>
 #include <math.h>
@@ -19,6 +18,7 @@
 #include "../c_init.h"
 #include "../c_intrf.h"
 #include "../gui/c_gui.h"
+#include "../gui/guifuncs.h"
 #include "../gui/guimouse.h"
 #include "../gui/mouse_scale.h"
 #include "../link.h"
@@ -31,6 +31,7 @@
 #include "cfg.h"
 #include "input.h"
 #include "resource.h"
+#include "sdl_pads.h"
 #include "winlink.h"
 
 #ifdef __OPENGL__
@@ -75,9 +76,11 @@ DWORD dwBytes2;
 LPDIRECTINPUT8 DInput = NULL;
 LPDIRECTINPUTDEVICE8 MouseInput = NULL;
 LPDIRECTINPUTDEVICE8 KeyboardInput = NULL;
-XINPUT_STATE xstate[4];
-BOOL XInputConnected[4];
-DWORD result;
+XINPUT_STATE xstate[PAD_COUNT];
+BOOL XInputConnected[PAD_COUNT];
+#ifdef __SDL_PADS__
+static bool sdl_pads_ready;
+#endif
 XINPUT_VIBRATION vibration = { 0 };
 
 BYTE BitDepth;
@@ -408,6 +411,12 @@ void ExitFunction(void)
 
     IsActivated = 0;
     CheckScreenSaver();
+#ifdef __SDL_PADS__
+    if (sdl_pads_ready) {
+        sdl_pads_ready = false;
+        SDLPadsQuit();
+    }
+#endif
     ReleaseDirectInput();
     ReleaseDirectSound();
     ReleaseDirectDraw();
@@ -1100,6 +1109,34 @@ void DInputError(void)
     MessageBox(NULL, message1, "DirectInput Error", MB_ICONERROR);
 }
 
+static void PollPads(void)
+{
+    int i;
+
+#ifdef __SDL_PADS__
+    if (sdl_pads_ready) {
+        SDLPadsPoll(xstate, XInputConnected);
+        return;
+    }
+#endif
+    for (i = 0; i < PAD_COUNT; i++) {
+        XInputConnected[i] = XInputGetState(i, &xstate[i]) == ERROR_SUCCESS;
+    }
+}
+
+static void SetPadRumble(WORD const left, WORD const right)
+{
+    vibration.wLeftMotorSpeed = left;
+    vibration.wRightMotorSpeed = right;
+#ifdef __SDL_PADS__
+    if (sdl_pads_ready) {
+        SDLPadsRumble(left, right);
+        return;
+    }
+#endif
+    XInputSetState(0, &vibration);
+}
+
 static bool InitInput(HINSTANCE const hInst)
 {
     char message1[256];
@@ -1169,27 +1206,14 @@ static bool InitInput(HINSTANCE const hInst)
         return FALSE;
     }
 
-    for (int i = 0; i < 4; i++) {
-        ZeroMemory(&xstate[i], sizeof(XINPUT_STATE));
-        result = XInputGetState(i, &xstate[i]);
-        XInputConnected[i] = (result == ERROR_SUCCESS);
-    }
+#ifdef __SDL_PADS__
+    sdl_pads_ready = SDLPadsInit();
+#endif
+    PollPads();
 
     InputAcquire();
 
     return TRUE;
-}
-
-void TestJoy(void)
-{
-    int i;
-
-    for (i = 0; i < 4; i++) {
-        result = XInputGetState(i, &xstate[i]);
-        if (result != ERROR_SUCCESS) {
-            continue;
-        }
-    }
 }
 
 // BYTE changeRes = 1;
@@ -1678,7 +1702,6 @@ void initwinvideo(void)
         // Init various DirectX subsystems
         InitInput(hInst);
         InitSound();
-        TestJoy();
 
         if (debugger)
             DockDebugger();
@@ -1764,8 +1787,7 @@ void DoRumble(void)
 
     if (RumbleTimer >= 60) {
         // Stop vibration
-        ZeroMemory(&vibration, sizeof(XINPUT_VIBRATION));
-        XInputSetState(0, &vibration);
+        SetPadRumble(0, 0);
         RumbleTimer = 0;
     }
 
@@ -1774,9 +1796,7 @@ void DoRumble(void)
     }
 
     if ((RumbleData & 0xFF00) == 0x7200) {
-        vibration.wLeftMotorSpeed = ((RumbleData & 0x000F) * 4369);
-        vibration.wRightMotorSpeed = (((RumbleData & 0x00F0) >> 4) * 4369);
-        XInputSetState(0, &vibration); // controller index 0
+        SetPadRumble((RumbleData & 0x000F) * 4369, ((RumbleData & 0x00F0) >> 4) * 4369);
         RumbleTimer++;
         RumbleData = 0;
     }
@@ -1797,8 +1817,7 @@ void UpdateVFrame(void)
         DoRumble();
     } else {
         // Stop vibration
-        ZeroMemory(&vibration, sizeof(XINPUT_VIBRATION));
-        XInputSetState(0, &vibration);
+        SetPadRumble(0, 0);
     }
 
     while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
@@ -2253,18 +2272,146 @@ void drawscreenwin(void)
         DDDrawScreen();
 }
 
+#define PAD_BANK_SIZE 32
+#define PAD_BANK(pad) (0x100 + (pad) * PAD_BANK_SIZE)
+#define PAD_STICK_COUNT 2
+#define PAD_STICK_CODES 4
+#define PAD_FIRST_BUTTON (PAD_STICK_COUNT * PAD_STICK_CODES)
+
+static u4 const pad_bits[] = {
+    0x01000000, 0x02000000, 0x08000000, 0x04000000,
+    0x01000000, 0x02000000, 0x08000000, 0x04000000,
+    0x00200000, 0x00100000,
+    0x08000000, 0x04000000, 0x02000000, 0x01000000,
+    0x10000000, 0x20000000,
+    0, 0,
+    0x00200000, 0x00100000,
+    0x80000000, 0x00800000, 0x40000000, 0x00400000
+};
+
+static void AssignPads(u4 players[PAD_COUNT], bool bound[PAD_COUNT])
+{
+    u4 taken = 0;
+    u4 next = 1;
+    int i;
+
+    for (i = 0; i < PAD_COUNT; i++) {
+        players[i] = XInputConnected[i]
+            ? KeyBindingUsers(PAD_BANK(i), PAD_BANK_SIZE) & KEY_USER_PLAYERS
+            : 0;
+        bound[i] = players[i] != 0;
+        taken |= players[i];
+    }
+    for (i = 0; i < PAD_COUNT; i++) {
+        if (!XInputConnected[i] || bound[i]) {
+            continue;
+        }
+        while (taken & KEY_USER_PLAYER(next)) {
+            next++;
+        }
+        if (next > 5) {
+            break;
+        }
+        players[i] = KEY_USER_PLAYER(next++);
+    }
+}
+
+static u4 ReadPad(int const pad, bool const bound)
+{
+    u4 const bank = PAD_BANK(pad);
+    u4 bits = 0;
+    u4 i;
+
+    for (i = 0; i < PAD_FIRST_BUTTON; i++) {
+        u4 const stick = bank + i / PAD_STICK_CODES * PAD_STICK_CODES;
+
+        if (pressed[bank + i] != 0 && KeyBindingUsers(stick, PAD_STICK_CODES) == 0) {
+            bits |= pad_bits[i];
+        }
+    }
+    if (bound) {
+        return bits;
+    }
+    for (; i < sizeof(pad_bits) / sizeof(*pad_bits); i++) {
+        if (pressed[bank + i] != 0 && KeyBindingUsers(bank + i, 1) == 0) {
+            bits |= pad_bits[i];
+        }
+    }
+    return bits;
+}
+
+u4 GamepadReadPlayer(u4 const player)
+{
+    u4 players[PAD_COUNT];
+    bool bound[PAD_COUNT];
+    u4 bits = 0;
+    int i;
+
+    if (player < 1 || player > 5 || InputEn != 1) {
+        return 0;
+    }
+    AssignPads(players, bound);
+    for (i = 0; i < PAD_COUNT; i++) {
+        if (players[i] & KEY_USER_PLAYER(player)) {
+            bits |= ReadPad(i, bound[i]);
+        }
+    }
+    return bits;
+}
+
+u4 GamepadCount(void)
+{
+    u4 players[PAD_COUNT];
+    bool bound[PAD_COUNT];
+    u4 count = 0;
+    u4 player;
+    int i;
+
+    if (MovieProcessing) {
+        return 0;
+    }
+    AssignPads(players, bound);
+    for (i = 0; i < PAD_COUNT; i++) {
+        for (player = count + 1; player <= 5; player++) {
+            if (players[i] & KEY_USER_PLAYER(player)) {
+                count = player;
+            }
+        }
+    }
+    return count;
+}
+
+static void UpdateGamepadMultiTap(void)
+{
+    extern u1 MultiTap;
+    extern bool BSEnable;
+    static bool was_multitap;
+    bool multitap;
+
+    if (MovieProcessing) {
+        return;
+    }
+    multitap = GamepadCount() >= 3;
+    if (multitap == was_multitap) {
+        return;
+    }
+    was_multitap = multitap;
+    if (!BSEnable) {
+        MultiTap = pl12s34 != 1 && (pl3contrl != 0 || pl4contrl != 0 || pl5contrl != 0 || multitap);
+    }
+}
+
 void WinUpdateDevices(void)
 {
+    int const left_deadzone = max(joy_sensitivity, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+    int const right_deadzone = max(joy_sensitivity, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
     static bool alt_enter_down;
     int i;
     unsigned char* keys;
     unsigned char keys2[256];
 
-    for (int i = 0; i < 4; i++) {
-        // ZeroMemory(&xstate[i], sizeof(XINPUT_STATE));
-        result = XInputGetState(i, &xstate[i]);
-        XInputConnected[i] = (result == ERROR_SUCCESS);
-    }
+    PollPads();
+    UpdateGamepadMultiTap();
 
     for (i = 0; i < 256; i++) {
         keys2[i] = 0;
@@ -2306,49 +2453,49 @@ void WinUpdateDevices(void)
     for (i = 0; i < 4; i++) {
         if (XInputConnected[i]) {
 
-            if (xstate[i].Gamepad.sThumbLX > ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbLX > left_deadzone) {
                 keys[0x100 + i * 32 + 0] = 1;
             } else {
                 keys[0x100 + i * 32 + 0] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbLX < -ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbLX < -left_deadzone) {
                 keys[0x100 + i * 32 + 1] = 1;
             } else {
                 keys[0x100 + i * 32 + 1] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbLY > ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbLY > left_deadzone) {
                 keys[0x100 + i * 32 + 2] = 1;
             } else {
                 keys[0x100 + i * 32 + 2] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbLY < -ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbLY < -left_deadzone) {
                 keys[0x100 + i * 32 + 3] = 1;
             } else {
                 keys[0x100 + i * 32 + 3] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbRX > ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbRX > right_deadzone) {
                 keys[0x100 + i * 32 + 4] = 1;
             } else {
                 keys[0x100 + i * 32 + 4] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbRX < -ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbRX < -right_deadzone) {
                 keys[0x100 + i * 32 + 5] = 1;
             } else {
                 keys[0x100 + i * 32 + 5] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbRY > ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbRY > right_deadzone) {
                 keys[0x100 + i * 32 + 6] = 1;
             } else {
                 keys[0x100 + i * 32 + 6] = 0;
             }
 
-            if (xstate[i].Gamepad.sThumbRY < -ANALOG_DEADZONE) {
+            if (xstate[i].Gamepad.sThumbRY < -right_deadzone) {
                 keys[0x100 + i * 32 + 7] = 1;
             } else {
                 keys[0x100 + i * 32 + 7] = 0;

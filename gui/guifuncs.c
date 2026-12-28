@@ -393,6 +393,31 @@ static u4* const key_bindings[] = {
 };
 #undef PLAYER_KEYS
 
+#define PLAYER_COUNT 5
+#define PLAYER_KEY_COUNT 22
+
+u4 KeyBindingUsers(u4 const first, u4 const count)
+{
+    u1 const active[PLAYER_COUNT] = { 1, pl2contrl, pl3contrl, pl4contrl, pl5contrl };
+    u4 users = 0;
+    size_t i;
+
+    for (i = 0; i < sizeof(key_bindings) / sizeof(*key_bindings); i++) {
+        size_t const user = i / PLAYER_KEY_COUNT;
+        u4 const key = *key_bindings[i];
+
+        if (key < first || key - first >= count) {
+            continue;
+        }
+        if (user >= PLAYER_COUNT) {
+            users |= KEY_USER_HOTKEY;
+        } else if (active[user] != 0) {
+            users |= KEY_USER_PLAYER(user + 1);
+        }
+    }
+    return users;
+}
+
 void ClampKeyBindings(void)
 {
     size_t i;

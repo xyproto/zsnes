@@ -250,7 +250,7 @@ PKG_CONFIG_ENV :=
 ifeq ($(CROSS_BUILD),yes)
 CROSS_TRIPLE  := $(shell $(or $(CC_TARGET),$(CC)) -dumpmachine 2>/dev/null)
 # Some cross compilers need /usr/<triplet> as the sysroot fallback.
-CROSS_SYSROOT := $(patsubst %/,%,$(shell $(or $(CC_TARGET),$(CC)) -print-sysroot 2>/dev/null))
+CROSS_SYSROOT := $(patsubst %/,%,$(or $(strip $(SYSROOT)),$(shell $(or $(CC_TARGET),$(CC)) -print-sysroot 2>/dev/null)))
 ifeq ($(strip $(CROSS_SYSROOT)),)
 CROSS_SYSROOT := $(wildcard /usr/$(CROSS_TRIPLE))
 endif
@@ -293,6 +293,12 @@ ifneq ($(filter $(ARCH),LINUX FREEBSD OPENBSD NETBSD DARWIN WIN),)
 AO_AVAILABLE := $(call detect_pkg_for_target,ao)
 endif
 SDL3_AVAILABLE := $(call detect_pkg_for_target,sdl3)
+endif
+ifeq ($(ARCH),WIN)
+SDL3_LIBDIR := $(shell $(PKG_CONFIG_ENV) $(PKG_CONFIG) --variable=libdir sdl3 2>/dev/null)
+SDL3_AVAILABLE := $(if $(wildcard $(SDL3_LIBDIR)/libSDL3.a),yes)
+endif
+ifneq ($(filter $(ARCH),$(UNIXSDL_ARCHES) WIN),)
 SDL_BACKEND_AVAILABLE := $(if $(or $(SDL3_AVAILABLE),$(strip $(SDL_CONFIG)),$(strip $(CFLAGS_SDL)),$(strip $(LDFLAGS_SDL))),yes)
 endif
 
@@ -301,17 +307,27 @@ WRAPPER_GOALS := clean distclean debug linux_pi4 \
                  linux_i686 linux_x86_64 linux_aarch64 linux_riscv64 \
                  macos_aarch64 macos_x86_64 \
                  freebsd_aarch64 freebsd_x86_64 freebsd_rpi4 \
-                 win_i686 win_x86_64 win_aarch64 portcheck help test fmt unused win32 win64
+                 win_i686 win_x86_64 win_aarch64 portcheck help test fmt unused win32 win64 \
+                 release release_win32 release_win64
 # Empty command-line backend variables are explicit opt-outs.
 BACKENDS_OPTOUT := $(if $(filter command line,$(origin WITH_SDL) \
                      $(origin WITH_PIPEWIRE) $(origin WITH_AO)),yes)
 SKIP_AUDIO_BACKEND_CHECK := $(if $(or \
     $(filter $(WRAPPER_GOALS),$(MAKECMDGOALS)),$(BACKENDS_OPTOUT)),yes)
 
+ifeq ($(ARCH)/$(filter $(WRAPPER_GOALS),$(MAKECMDGOALS)),WIN/)
+ifneq ($(origin WITH_SDL),command line)
+WITH_SDL := $(SDL_BACKEND_AVAILABLE)
+ifeq ($(WITH_SDL),)
+$(info ===> no static SDL3 for $(CPU)/$(BITS); building with XInput gamepads only)
+endif
+else ifeq ($(WITH_SDL)/$(SDL_BACKEND_AVAILABLE),yes/)
+$(error No static SDL3 library for $(CPU)/$(BITS) Windows. Install mingw-w64-sdl3, or pass WITH_SDL= for XInput gamepads only)
+endif
+endif
+
 ifeq ($(SKIP_AUDIO_BACKEND_CHECK),)
-ifeq ($(ARCH),WIN)
-# Windows does not use SDL.
-else
+ifneq ($(ARCH),WIN)
 ifeq ($(CROSS_BUILD),yes)
 ifeq ($(SDL_BACKEND_AVAILABLE),)
 ifneq ($(filter $(ARCH),$(UNIXSDL_ARCHES)),)
@@ -471,7 +487,7 @@ ifeq ($(WITH_SDL),yes)
       CFLAGS_SDL := $(shell $(SDL_CONFIG) --cflags)
     endif
     ifndef LDFLAGS_SDL
-      LDFLAGS_SDL := $(shell $(SDL_CONFIG) --libs)
+      LDFLAGS_SDL := $(filter-out -mwindows,$(shell $(SDL_CONFIG) $(if $(filter WIN,$(ARCH)),--static) --libs))
     endif
   endif
   CFLAGS  += $(CFLAGS_SDL)
@@ -801,6 +817,10 @@ SRCS += win/lib.c
 SRCS += win/net_transport.c
 SRCS += win/safelib.c
 SRCS += win/winlink.c
+ifeq ($(WITH_SDL),yes)
+SRCS += win/sdl_pads.c
+CFGDEFS += -D__SDL_PADS__
+endif
 
 # xinput9_1_0 is available on a clean Windows installation.
 # MinGW ships no arm64 import library for it; xinput1_4 is on every ARM64 Windows.
@@ -845,7 +865,7 @@ PREV_BUILD_TAG := $(shell cat $(BUILDSTAMP) 2>/dev/null)
 ifneq ($(PREV_BUILD_TAG),)
 ifneq ($(PREV_BUILD_TAG),$(BUILD_TAG))
 $(info ===> build target changed ($(PREV_BUILD_TAG) -> $(BUILD_TAG)), cleaning stale objects)
-_CLEAN_SWITCH := $(shell rm -fr $(BUILD_DIR) $(BINARY) zsnes zsnes.exe)
+_CLEAN_SWITCH := $(shell rm -fr $(BUILD_DIR) $(BINARY) $(if $(filter build,$(BUILD_DIR)),zsnes zsnes.exe))
 endif
 endif
 _WRITE_STAMP := $(shell mkdir -p $(BUILD_DIR) && printf '%s' '$(BUILD_TAG)' > $(BUILDSTAMP))
@@ -1016,6 +1036,20 @@ win_aarch64:
 	  CC=$(MINGWARM64_CC) CC_TARGET=$(MINGWARM64_CC) \
 	  WINDRES=$(MINGWARM64_WINDRES) PKG_CONFIG=$(MINGWARM64_PKG_CONFIG) all
 
+RELEASE_VERSION = $(shell sed -n 's/^\#define ZVER "\(.*\)"$$/\1/p' ver.h)
+RELEASE_SDL := $(if $(filter command line,$(origin WITH_SDL)),,WITH_SDL=yes)
+
+.PHONY: release release_win32 release_win64
+release: release_win32 release_win64
+
+release_win32 release_win64: release_%:
+	$(call need_tool,zip,zip)
+	$(Q)rm -fr zsnes-$*-$(RELEASE_VERSION) zsnes-$*-$(RELEASE_VERSION).zip
+	$(Q)mkdir -p zsnes-$*-$(RELEASE_VERSION)
+	$(MAKE) $* BUILD_DIR=build-$* BINARY=zsnes-$*-$(RELEASE_VERSION)/zsnes.exe $(RELEASE_SDL)
+	$(Q)cat COPYING win/licenses.txt > zsnes-$*-$(RELEASE_VERSION)/LICENSE
+	$(Q)zip -9 -r zsnes-$*-$(RELEASE_VERSION).zip zsnes-$*-$(RELEASE_VERSION)
+
 help:
 	@echo 'Targets:'
 	@echo '  all            this machine, through the target naming it (the default)'
@@ -1033,6 +1067,7 @@ help:
 	@echo '  win_i686       32-bit Windows'
 	@echo '  win_x86_64     64-bit Windows'
 	@echo '  win_aarch64    64-bit ARM Windows'
+	@echo '  release        zip files with zsnes.exe for win32 and win64'
 	@echo '  portcheck      compile every source for x86-64, aarch64, and riscv64'
 	@echo '  test           run the unit tests'
 	@echo '  asmalign       check what C may assume about inline-asm data alignment'
@@ -1081,7 +1116,7 @@ $(BUILD_DIR)/%.h $(BUILD_DIR)/%.o: %.psr $(PSR)
 
 clean distclean:
 	@echo '===> CLEAN'
-	$(Q)rm -fr $(BUILD_DIR) $(BUILD_DIR)-align $(BINARY) zsnes zsnes.exe
+	$(Q)rm -fr $(BUILD_DIR) $(BUILD_DIR)-align build-win32 build-win64 $(BINARY) zsnes zsnes.exe
 
 info:
 	@echo "ARCH          = $(ARCH)"
