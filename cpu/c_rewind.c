@@ -12,6 +12,7 @@
 #include "execute.h" /* pressed */
 
 extern u1 SPCRAM[];
+extern opfn* tableA[256];
 
 /* Order of the dwords pushad leaves on the stack, lowest address first. */
 enum { R_EDI,
@@ -36,6 +37,25 @@ void BackupCVFrame(void);
 void RestoreCVFrame(void);
 void BackupPauseFrame(void);
 
+/* The slots are four bytes and a pointer is not, so the three pointers travel
+   as offsets: the 65816's PC from its bank base, the opcode table from the
+   first one, and the SPC700's PC from its RAM. */
+void SaveCoreRegisters(zreg const* const r)
+{
+    tempedx = r[R_EDX];
+    tempesi = (u4)(r[R_ESI] - (zreg)(uintptr_t)initaddrl);
+    tempedi = (u4)(r[R_EDI] - (zreg)(uintptr_t)tableA);
+    tempebp = (u4)(r[R_EBP] - (zreg)(uintptr_t)SPCRAM);
+}
+
+void LoadCoreRegisters(zreg* const r)
+{
+    r[R_EDX] = tempedx;
+    r[R_ESI] = (zreg)(uintptr_t)initaddrl + (zreg)(s4)tempesi;
+    r[R_EDI] = (zreg)(uintptr_t)tableA + (zreg)(s4)tempedi;
+    r[R_EBP] = (zreg)(uintptr_t)SPCRAM + (tempebp & 0xFFFFu);
+}
+
 void ProcessRewindC(zreg* const r)
 {
     u4 const key = KeyRewind;
@@ -50,14 +70,7 @@ void ProcessRewindC(zreg* const r)
 
     UpdateDPage();
 
-    /* Resume the core from the state the restored frame was saved with. esi
-       and edi are rebuilt before the next instruction; ebp is the SPC700's
-       PC and is not, so it travels as an offset - the slot is four bytes and
-       a pointer into .bss is not, on the PIE targets. */
-    r[R_ESI] = tempesi;
-    r[R_EDI] = tempedi;
-    r[R_EBP] = (zreg)(uintptr_t)SPCRAM + (tempebp & 0xFFFFu);
-    r[R_EDX] = tempedx;
+    LoadCoreRegisters(r);
 }
 
 void UpdateRewindC(zreg* const r)
@@ -69,10 +82,7 @@ void UpdateRewindC(zreg* const r)
      * second one, so only RewindTimer reaching zero triggers a backup. */
     --DblRewTimer;
     if (--RewindTimer == 0) {
-        tempedx = r[R_EDX];
-        tempesi = r[R_ESI];
-        tempedi = r[R_EDI];
-        tempebp = (u4)(r[R_EBP] - (zreg)(uintptr_t)SPCRAM);
+        SaveCoreRegisters(r);
         BackupCVFrame();
     }
 

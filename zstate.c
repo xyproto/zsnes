@@ -20,6 +20,7 @@
 #include "chips/dsp4emu.h"
 #include "chips/msu1emu.h"
 #include "chips/sa1regs.h"
+#include "cpu/c_execute.h"
 #include "cpu/execute.h"
 #include "cpu/regs.h"
 #include "cpu/regsw.h"
@@ -46,7 +47,7 @@
 #define clim()
 #define stim()
 
-void SA1UpdateDPageC(void), unpackfunct(void), repackfunct(void);
+void SA1UpdateDPageC(void), unpackfunct(void), repackfunct(void), UpdateVolumes(void);
 void PrepareOffset(void), ResetOffset(void), initpitch(void), UpdateBanksSDD1(void);
 void procexecloop(void);
 
@@ -278,6 +279,67 @@ void zst_mark(char const* label);
 
 extern uint8_t SetaCmdEnable[4];
 
+extern uint8_t IRAM[2049] ASM_ALIGNED(4), *SA1Ptr, *SA1RegPCS, *CurBWPtr, *SA1BWPtr, *SNSBWPtr;
+extern uint8_t *SNSPtr, *SNSRegPCS;
+extern zreg SfxRomBuffer, SfxCROM;
+extern zreg SfxLastRamAdr, SfxRAMMem;
+extern zreg SfxMemTable[256], SfxCPB;
+extern u1* SCBRrel;
+extern uint8_t *snesmmap[256], *snesmap2[256];
+
+extern uint8_t echoon0[8], tempdh, cpu_mdr, ppu2_mdr, oamlow;
+extern uint32_t PHdspsave2, MaxEcho, NoiseInc, dmaowedcyc, numspcvblleft, spc700idle;
+
+/* What a state file has to leave out or rebuild. A rewind snapshot never leaves
+   the process it was taken in, so host pointers can go along as they are. */
+static void copy_rewind_data(uint8_t** buffer, void (*copy_func)(uint8_t**, void*, size_t))
+{
+    void* volatile dsprun = echoon0;
+
+    copy_func(buffer, dsprun, PHdspsave2);
+    copy_func(buffer, &MaxEcho, sizeof(MaxEcho));
+    copy_func(buffer, &NoiseInc, sizeof(NoiseInc));
+    copy_func(buffer, &dmaowedcyc, sizeof(dmaowedcyc));
+    copy_func(buffer, &numspcvblleft, sizeof(numspcvblleft));
+    copy_func(buffer, &spc700idle, sizeof(spc700idle));
+    copy_func(buffer, &tempdh, sizeof(tempdh));
+    copy_func(buffer, &cpu_mdr, sizeof(cpu_mdr));
+    copy_func(buffer, &ppu2_mdr, sizeof(ppu2_mdr));
+    copy_func(buffer, &oamlow, sizeof(oamlow));
+    copy_func(buffer, &bg1scrolx_m7, sizeof(bg1scrolx_m7));
+    copy_func(buffer, &bg1scroly_m7, sizeof(bg1scroly_m7));
+    copy_func(buffer, &REGPTW(0x2118), 2 * sizeof(REGPTW(0x2118)));
+    copy_func(buffer, &initaddrl, sizeof(initaddrl));
+    copy_func(buffer, &nmiprevaddrl, sizeof(nmiprevaddrl));
+    copy_func(buffer, &nmiprevaddrh, sizeof(nmiprevaddrh));
+    copy_func(buffer, &spcPCRam, sizeof(spcPCRam));
+    copy_func(buffer, &spcRamDP, sizeof(spcRamDP));
+    copy_func(buffer, Voice0BufPtr, sizeof(Voice0BufPtr));
+    copy_func(buffer, hdmadata, sizeof(hdmadata));
+    copy_func(buffer, snesmmap, sizeof(snesmmap));
+    copy_func(buffer, snesmap2, sizeof(snesmap2));
+
+    if (SFXEnable) {
+        copy_func(buffer, &SfxCPB, sizeof(SfxCPB));
+        copy_func(buffer, &SfxCROM, sizeof(SfxCROM));
+        copy_func(buffer, &SfxRAMMem, sizeof(SfxRAMMem));
+        copy_func(buffer, &SfxRomBuffer, sizeof(SfxRomBuffer));
+        copy_func(buffer, &SfxLastRamAdr, sizeof(SfxLastRamAdr));
+        copy_func(buffer, &SCBRrel, sizeof(SCBRrel));
+    }
+
+    if (SA1Enable) {
+        copy_func(buffer, &prevedi, sizeof(prevedi));
+        copy_func(buffer, &SA1Ptr, sizeof(SA1Ptr));
+        copy_func(buffer, &SA1RegPCS, sizeof(SA1RegPCS));
+        copy_func(buffer, &CurBWPtr, sizeof(CurBWPtr));
+        copy_func(buffer, &SA1BWPtr, sizeof(SA1BWPtr));
+        copy_func(buffer, &SNSBWPtr, sizeof(SNSBWPtr));
+        copy_func(buffer, &SNSPtr, sizeof(SNSPtr));
+        copy_func(buffer, &SNSRegPCS, sizeof(SNSRegPCS));
+    }
+}
+
 static void copy_state_data(uint8_t* buffer, void (*copy_func)(uint8_t**, void*, size_t), enum copy_state_method method)
 {
     copy_snes_data(&buffer, copy_func);
@@ -300,12 +362,16 @@ static void copy_state_data(uint8_t* buffer, void (*copy_func)(uint8_t**, void*,
     }
 
     if (SFXEnable) {
+        void* volatile sfxregs = &SfxR0;
+
         copy_func(&buffer, sfxramdata, 8192 * 16);
-        copy_func(&buffer, &SfxR0, PHnum2writesfxreg);
+        copy_func(&buffer, sfxregs, PHnum2writesfxreg);
     }
 
     if (SA1Enable) {
-        copy_func(&buffer, &SA1Mode, PHnum2writesa1reg);
+        void* volatile sa1regs = &SA1Mode;
+
+        copy_func(&buffer, sa1regs, PHnum2writesa1reg);
         copy_func(&buffer, SA1RAMArea, 8192 * 16);
         if (method != csm_load_zst_old) {
             copy_func(&buffer, &SA1Status, 1);
@@ -342,7 +408,9 @@ static void copy_state_data(uint8_t* buffer, void (*copy_func)(uint8_t**, void*,
     }
 
     if (SPC7110Enable) {
-        copy_func(&buffer, &SPCMultA, PHnum2writespc7110reg);
+        void* volatile spc7110regs = &SPCMultA;
+
+        copy_func(&buffer, spc7110regs, PHnum2writespc7110reg);
         copy_spc7110_state_data(&buffer, copy_func, (method == csm_load_zst_new) || (method == csm_load_rewind));
     }
 
@@ -430,6 +498,7 @@ static void copy_state_data(uint8_t* buffer, void (*copy_func)(uint8_t**, void*,
             copy_func(&buffer, &tempedi, 4);
             copy_func(&buffer, &tempedx, 4);
             copy_func(&buffer, &tempebp, 4);
+            copy_rewind_data(&buffer, copy_func);
         }
     }
 }
@@ -474,6 +543,19 @@ void ClearCacheCheck(void)
     prevbright = 16;
 }
 
+static void load_rewind_state(uint8_t* const buffer)
+{
+    copy_state_data(buffer, memcpyrinc, csm_load_rewind);
+    UpdateVolumes();
+    if (SFXEnable) {
+        UpdateSFX();
+    }
+    if (SA1Enable) {
+        SA1UpdateDPageC();
+    }
+    ClearCacheCheck();
+}
+
 // Code to handle special frames for pausing, and desync checking
 uint8_t *SpecialPauseBackup = 0, PauseFrameMode = 0;
 /*
@@ -496,8 +578,7 @@ void BackupPauseFrame(void)
 void RestorePauseFrame(void)
 {
     if (SpecialPauseBackup) {
-        copy_state_data(SpecialPauseBackup, memcpyrinc, csm_load_rewind);
-        // ClearCacheCheck();
+        load_rewind_state(SpecialPauseBackup);
         PauseFrameMode = 0;
     }
 }
@@ -572,8 +653,7 @@ void RestoreCVFrame(void)
         }
     }
 
-    copy_state_data(RewindBufferPos, memcpyrinc, csm_load_rewind);
-    ClearCacheCheck();
+    load_rewind_state(RewindBufferPos);
 
     LatestRewindPos = (LatestRewindPos + 1) % AllocatedRewindStates;
     RewindTimer = ActualRewindFrames;
@@ -831,8 +911,6 @@ void PrepareSaveState(void)
 }
 
 extern uintptr_t SA1Stat;
-extern uint8_t IRAM[2049] ASM_ALIGNED(4), *SA1Ptr, *SA1RegPCS, *CurBWPtr, *SA1BWPtr, *SNSBWPtr;
-extern uint8_t *SNSPtr, *SNSRegPCS;
 /* The save-state block carries a dword for each SA-1 pointer; the live ones are
    pointer-wide and live outside it (chips/sa1regs.c). */
 extern uint32_t SA1PtrSt, SA1RegPCSSt, CurBWPtrSt, SA1BWPtrSt, SNSBWPtrSt;
@@ -924,8 +1002,6 @@ void ResetState(void)
 /* SfxRomBuffer and SfxLastRamAdr are host pointers, so they are pointer-wide.
    The save-state block still carries the dword the file format expects, and
    the two *St slots hold it: an offset from SfxCROM and SfxRAMMem. */
-extern zreg SfxRomBuffer, SfxCROM;
-extern zreg SfxLastRamAdr, SfxRAMMem;
 extern uint32_t SfxRomBufferSt, SfxLastRamAdrSt;
 
 static FILE* fhandle;
@@ -1267,9 +1343,7 @@ void statesaver(void)
     stim();
 }
 
-extern zreg SfxMemTable[256], SfxCPB;
 extern uint32_t SfxPBR, SfxROMBR, SfxRAMBR, SfxSCBR;
-extern u1* SCBRrel;
 extern uint8_t ioportval;
 extern u1 nexthdma;
 

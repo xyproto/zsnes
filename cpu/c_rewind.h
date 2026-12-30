@@ -7,5 +7,7 @@
    register block (see the enum in c_rewind.c). */
 void ProcessRewindC(zreg* r);
 void UpdateRewindC(zreg* r);
+void SaveCoreRegisters(zreg const* r);
+void LoadCoreRegisters(zreg* r);
 
 #endif

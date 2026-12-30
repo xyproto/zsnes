@@ -480,18 +480,12 @@ nonewgfx:
 
     if (PauseFrameMode == 3) {
         RestorePauseFrame();
-        r[R_ESI] = tempesi;
-        r[R_EDI] = tempedi;
-        r[R_EBP] = (zreg)(uintptr_t)SPCRAM + (tempebp & 0xFFFFu); /* an offset, see c_rewind.c */
-        r[R_EDX] = tempedx;
+        LoadCoreRegisters(r);
     }
 
     if (EMUPause == 1 && RawDumpInProgress != 1) {
         if (PauseFrameMode == 1) {
-            tempedx = r[R_EDX];
-            tempesi = r[R_ESI];
-            tempedi = r[R_EDI];
-            tempebp = (u4)(r[R_EBP] - (zreg)(uintptr_t)SPCRAM);
+            SaveCoreRegisters(r);
             BackupPauseFrame();
         }
 

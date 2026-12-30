@@ -32,4 +32,6 @@ void UpdateCLSR(void);
 
 void StartSFX(void);
 
+void UpdateSFX(void);
+
 #endif

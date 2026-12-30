@@ -54,7 +54,7 @@ void start65816(void)
         continueprog();
 }
 
-static void UpdateSFX(void)
+void UpdateSFX(void)
 {
     UpdatePORSCMR();
     UpdatePORSCMR();

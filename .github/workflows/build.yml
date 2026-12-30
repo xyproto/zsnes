@@ -179,6 +179,7 @@ jobs:
           test/savecycle.sh ./zsnes test/roms/CPUMSC.sfc \
             test/fixtures/cpumsc.v143.zst test/fixtures/cpumsc.v144.zst \
             test/fixtures/cpumsc.wide.zst test/fixtures/cpumsc.v2.zst
+          test/rewindcycle.sh ./zsnes test/roms/CPUMSC.sfc
           make clean
 
       - name: Cross-unit type gate
