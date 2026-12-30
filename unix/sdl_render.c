@@ -54,6 +54,12 @@ void sr_drawwin(void);
 #define SR_MAXH (239 * 4)
 static SDL_Renderer* sr_renderer = NULL;
 static SDL_Texture* sr_texture = NULL;
+/* Exact-size textures for the plain picture, used in turn: a driver copies the
+   whole texture when a part of it is updated while the GPU still reads it. */
+#define SR_RING 3
+static SDL_Texture* sr_ring[2][SR_RING];
+static int sr_ring_next = 0;
+static SDL_ScaleMode sr_scale = SDL_SCALEMODE_NEAREST;
 static unsigned short* sr_pixels = NULL;
 
 /* The HDR path, used only when the setting asks for it *and* the renderer says
@@ -74,6 +80,33 @@ static int sr_settings_applied = 0;
 static int sr_linear = -1;
 static int sr_vsync = -1;
 
+static void sr_ring_free(void)
+{
+    int i;
+
+    for (i = 0; i < 2 * SR_RING; i++) {
+        if (sr_ring[i / SR_RING][i % SR_RING]) {
+            SDL_DestroyTexture(sr_ring[i / SR_RING][i % SR_RING]);
+            sr_ring[i / SR_RING][i % SR_RING] = NULL;
+        }
+    }
+}
+
+static SDL_Texture* sr_ring_texture(int const hires, int const n)
+{
+    SDL_Texture** const t = &sr_ring[hires][n];
+
+    if (!*t) {
+        *t = SDL_CreateTexture(sr_renderer, SDL_PIXELFORMAT_ARGB8888,
+            SDL_TEXTUREACCESS_STREAMING, hires ? 512 : 256, 224);
+        if (*t) {
+            SDL_SetTextureBlendMode(*t, SDL_BLENDMODE_NONE);
+            SDL_SetTextureScaleMode(*t, sr_scale);
+        }
+    }
+    return *t;
+}
+
 static void sr_apply_settings(void)
 {
     /* The GUI is drawn from the same buffer, and reads better unfiltered. */
@@ -81,8 +114,9 @@ static void sr_apply_settings(void)
     int const vsync = vsyncon != 0;
 
     if (!sr_settings_applied || linear != sr_linear) {
-        SDL_SetTextureScaleMode(sr_texture,
-            linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+        sr_scale = linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST;
+        SDL_SetTextureScaleMode(sr_texture, sr_scale);
+        sr_ring_free();
         if (sr_hdr_texture) {
             SDL_SetTextureScaleMode(sr_hdr_texture,
                 linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
@@ -375,6 +409,7 @@ int sr_start(int width, int height, int req_depth, int FullScreen)
    build it again, and on Wayland the surface and its context survive. */
 static void sr_release(void)
 {
+    sr_ring_free();
     if (sr_texture) {
         SDL_DestroyTexture(sr_texture);
         sr_texture = NULL;
@@ -530,28 +565,29 @@ static void sr_upload(SDL_Texture* const tex, int const w, int const h)
 
 /* Nothing on screen that needs the doubled rows: each scanline goes to the
    texture once, 256 wide unless a line is hi-res, and nearest scaling makes
-   it the same picture. Returns the width, or 0 when the frame needs rows. */
-static int sr_direct(void)
+   it the same picture. Returns NULL when the frame needs rows. */
+static SDL_Texture* sr_direct(int* const width)
 {
     u1 const* const kinds
         = (GUIOn == 1 || newengen == 0) ? hirestiledat : SpecialLine;
     int hires = 0;
     int line, i, pitch;
     void* pixels;
+    SDL_Texture* tex;
 
     for (line = 0; line < 224; line++) {
         int const kind = kinds[line + 1];
 
         if ((kind & 4) || (kind & 3) == 3) {
-            return 0;
+            return NULL;
         }
         hires |= kind & 3;
     }
     {
-        SDL_Rect const r = { 0, 0, hires ? 512 : 256, 224 };
-
-        if (!SDL_LockTexture(sr_texture, &r, &pixels, &pitch)) {
-            return 0;
+        sr_ring_next = (sr_ring_next + 1) % SR_RING;
+        tex = sr_ring_texture(hires != 0, sr_ring_next);
+        if (!tex || !SDL_LockTexture(tex, NULL, &pixels, &pitch)) {
+            return NULL;
         }
     }
     for (line = 0; line < 224; line++) {
@@ -575,8 +611,9 @@ static int sr_direct(void)
             }
         }
     }
-    SDL_UnlockTexture(sr_texture);
-    return hires ? 512 : 256;
+    SDL_UnlockTexture(tex);
+    *width = hires ? 512 : 256;
+    return tex;
 }
 
 /* 565 holds gamma-encoded sRGB; a linear float texture holds light. Writing
@@ -683,11 +720,12 @@ void sr_drawwin(void)
     sr_hdr_refresh();
     if (!sr_hdr_active && !sr_linear && !BloomLevel && !sl_intensity && !sl_vibrancy
         && VideoFilterGet() == VFILTER_NONE) {
-        int const dw = sr_direct();
+        int dw = 0;
+        SDL_Texture* const direct = sr_direct(&dw);
 
-        if (dw) {
+        if (direct) {
             rows_valid = 0;
-            sr_show(sr_texture, dw, 224);
+            sr_show(direct, dw, 224);
             return;
         }
     }
