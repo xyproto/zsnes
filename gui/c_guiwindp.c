@@ -888,6 +888,15 @@ void DisplayGUIInput(void)
 
     DrawGUIButton(3, 123, 34, 153, 45, "SET", 14, 0, 0); // Buttons
     DrawGUIButton(3, 123, 50, 177, 61, "SET KEYS", 40, 0, 0);
+    {
+        static char const* const role[] = { "OFF", "DPAD", "ABXY" };
+        char text[16];
+
+        snprintf(text, sizeof(text), "L:%s", role[LeftStick]);
+        DrawGUIButton(3, 119, 66, 159, 77, text, 41, 0, 0);
+        snprintf(text, sizeof(text), "R:%s", role[RightStick]);
+        DrawGUIButton(3, 163, 66, 203, 77, text, 42, 0, 0);
+    }
 
     GUIDisplayBBoxS(3, 5, 34, 107, 77, 167); // Main Box
     u4 const eax = GUIcurrentinputcursloc - GUIcurrentinputviewloc;

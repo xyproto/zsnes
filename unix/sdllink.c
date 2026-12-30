@@ -1702,23 +1702,14 @@ BOOL InitJoystickInput(void)
     return TRUE;
 }
 
-static int stick_axis(SDL_Gamepad* gp, SDL_GamepadAxis left, SDL_GamepadAxis right)
-{
-    int const l = SDL_GetGamepadAxis(gp, left);
-    int const r = SDL_GetGamepadAxis(gp, right);
-
-    return abs(l) >= abs(r) ? l : r;
-}
-
 /* The SNES pad bits for a player, read straight from the player-th open
    gamepad. Returns 0 when there is no such gamepad, so callers can OR it in
    unconditionally. The layout is the one every SNES emulator uses: the face
    buttons by position, shoulders and triggers both reaching L and R, and
-   either stick standing in for the D-pad. */
+   each stick doing what LeftStick and RightStick say. */
 u4 GamepadReadPlayer(u4 const player)
 {
     SDL_Gamepad* gp;
-    int x, y;
     u4 bits = 0;
 
     if (player < 1 || player > 5) {
@@ -1756,20 +1747,22 @@ u4 GamepadReadPlayer(u4 const player)
         bits |= 0x00100000; /* R */
     }
 
-    x = stick_axis(gp, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_RIGHTX);
-    y = stick_axis(gp, SDL_GAMEPAD_AXIS_LEFTY, SDL_GAMEPAD_AXIS_RIGHTY);
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP)) {
         bits |= 0x08000000; /* up */
     }
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) {
         bits |= 0x04000000; /* down */
     }
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) {
         bits |= 0x02000000; /* left */
     }
-    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > joy_sensitivity) {
+    if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) {
         bits |= 0x01000000; /* right */
     }
+    bits |= StickPadBits(LeftStick, SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX),
+        SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTY), joy_sensitivity);
+    bits |= StickPadBits(RightStick, SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHTX),
+        SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHTY), joy_sensitivity);
 
     return bits;
 }
@@ -2703,8 +2696,67 @@ void UnloadSDL(void)
     SDL_Quit();
 }
 
+static bool pad_click_ready;
+
+void GamepadHoldClicks(void)
+{
+    pad_click_ready = false;
+}
+
+static bool PadClick(void)
+{
+    bool down = false;
+    int i;
+
+    for (i = 0; i < 5; i++) {
+        if (GamepadInput[i] && SDL_GetGamepadButton(GamepadInput[i], SDL_GAMEPAD_BUTTON_SOUTH)) {
+            down = true;
+        }
+    }
+    if (!GUIOn2) {
+        pad_click_ready = false;
+    } else if (!down) {
+        pad_click_ready = true;
+    }
+    return down && pad_click_ready;
+}
+
+static void MovePointerWithSticks(void)
+{
+    static Uint64 last;
+    static float frac_x, frac_y;
+    Uint64 const now = SDL_GetTicks();
+    unsigned const ms = (unsigned)(now - last < 50 ? now - last : 50);
+    float dx = 0.0f, dy = 0.0f;
+    int i, x, y;
+
+    last = now;
+    if (!GUIOn2) {
+        return;
+    }
+    for (i = 0; i < 5; i++) {
+        SDL_Gamepad* const gp = GamepadInput[i];
+
+        if (gp) {
+            dx += StickGUIMouseMotion(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTX), ms)
+                + StickGUIMouseMotion(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHTX), ms);
+            dy += StickGUIMouseMotion(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFTY), ms)
+                + StickGUIMouseMotion(SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHTY), ms);
+        }
+    }
+    x = MouseX + AccumulateGUIMouseMotion(dx, &frac_x);
+    y = MouseY + AccumulateGUIMouseMotion(dy, &frac_y);
+    if (x != MouseX) {
+        MouseX = SDL_clamp(x, (int)MouseMinX, (int)MouseMaxX);
+    }
+    if (y != MouseY) {
+        MouseY = SDL_clamp(y, (int)MouseMinY, (int)MouseMaxY);
+    }
+}
+
 s4 GetMouseX(void)
 {
+    MovePointerWithSticks();
     return ((int)MouseX);
 }
 s4 GetMouseY(void)
@@ -2746,7 +2798,7 @@ s4 GetMouseMoveY(void)
    button without making a held button behave differently. */
 s4 GetMouseButton(void)
 {
-    int const r = (int)(MouseButton | MouseButtonPressed);
+    int const r = (int)(MouseButton | MouseButtonPressed | (PadClick() ? 1 : 0));
 
     MouseButtonPressed = 0;
     return (r);

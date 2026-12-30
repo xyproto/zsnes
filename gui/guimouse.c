@@ -792,6 +792,8 @@ static void DisplayGUIInputClick_skipscrol(s4 const eax, s4 const edx)
 
     GUIPHoldbutton(eax, edx, 123, 34, 153, 45, 14); // Buttons
     GUIPHoldbutton(eax, edx, 123, 50, 177, 61, 40);
+    GUIPHoldbutton(eax, edx, 119, 66, 159, 77, 41);
+    GUIPHoldbutton(eax, edx, 163, 66, 203, 77, 42);
 
     switch (cplayernum) {
     case 0:
@@ -2380,6 +2382,12 @@ static void ProcessMouseButtons(void)
     case 40:
         SetAllKeys();
         return;
+    case 41:
+        LeftStick = (LeftStick + 1) % (STICK_ABXY + 1);
+        break;
+    case 42:
+        RightStick = (RightStick + 1) % (STICK_ABXY + 1);
+        break;
 
     case 50:
         CheatCodeSearchInit();
@@ -2535,6 +2543,7 @@ u4 guipresstest(void)
     for (u1* i = pressed; i != endof(pressed); ++i)
         if (*i != 0)
             *i = 2;
+    GamepadHoldClicks();
     while (Check_Key() != 0)
         Get_Key();
     return key - pressed;
@@ -2561,6 +2570,7 @@ void guipresstestb(u4* const guicpressptr, char const* const guipressptr)
         JoyRead();
     while (!(key = GetAnyPressedKey()));
     u4 const key_id = key - pressed;
+    GamepadHoldClicks();
     while (Check_Key() != 0)
         Get_Key();
     if (key_id != 1 && key_id != 0x3B)

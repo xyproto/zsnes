@@ -35,5 +35,13 @@ int main(void)
     ZT_CHECK_INT(AccumulateGUIMouseMotion(0.75f, &fraction), 1);
     ZT_CHECK_INT(AccumulateGUIMouseMotion(-1.5f, &fraction), -1);
     ZT_CHECK_INT(AccumulateGUIMouseMotion(-0.5f, &fraction), -1);
+
+    ZT_SECTION("stick motion");
+    ZT_CHECK(StickGUIMouseMotion(7000, 16) == 0.0f);
+    ZT_CHECK(StickGUIMouseMotion(-7000, 16) == 0.0f);
+    ZT_CHECK(StickGUIMouseMotion(32767, 16) > 2.8f && StickGUIMouseMotion(32767, 16) < 2.9f);
+    ZT_CHECK(StickGUIMouseMotion(-32768, 16) < -2.8f);
+    ZT_CHECK(StickGUIMouseMotion(16000, 16) < StickGUIMouseMotion(24000, 16));
+    ZT_CHECK(StickGUIMouseMotion(32767, 5000) == StickGUIMouseMotion(32767, 50));
     ZT_RESULTS();
 }

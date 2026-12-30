@@ -70,6 +70,16 @@ u4 GamepadReadPlayer(u4 player);
 
 u4 GamepadCount(void);
 
+enum { STICK_OFF,
+    STICK_DPAD,
+    STICK_ABXY };
+
+/* SNES pad bits for a stick in the given role; y grows downwards. */
+u4 StickPadBits(u1 role, int x, int y, int threshold);
+
+/* A gamepad button that is down now clicks nothing until it has been let go. */
+void GamepadHoldClicks(void);
+
 // Sets keys according to input device selected
 void SetInputDevice(u1 device, u1 player);
 

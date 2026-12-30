@@ -278,6 +278,30 @@ static void ProcessKeyComb(u4 const id, u4* const device)
     *device = HoldComb[id] | PressComb[id];
 }
 
+u4 StickPadBits(u1 const role, int const x, int const y, int const threshold)
+{
+    static u4 const role_bits[][4] = {
+        { 0, 0, 0, 0 },
+        { 0x02000000, 0x01000000, 0x08000000, 0x04000000 },
+        { 0x40000000, 0x00800000, 0x00400000, 0x80000000 }
+    };
+    u4 const* const bits = role_bits[role <= STICK_ABXY ? role : STICK_OFF];
+
+    u4 d = 0;
+
+    if (x < -threshold) {
+        d |= bits[0];
+    } else if (x > threshold) {
+        d |= bits[1];
+    }
+    if (y < -threshold) {
+        d |= bits[2];
+    } else if (y > threshold) {
+        d |= bits[3];
+    }
+    return d;
+}
+
 static void PlayerDeviceFix(u4* const device)
 {
     if (AllowUDLR == 1) {

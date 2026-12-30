@@ -27,12 +27,12 @@ pl1downk dd 208
 pl1leftk dd 203
 pl1rightk dd 205
 %endif
-pl1Xk dd 31
-pl1Ak dd 45
-pl1Lk dd 32
+pl1Xk dd 17
+pl1Ak dd 32
+pl1Lk dd 16
 pl1Yk dd 30
-pl1Bk dd 44
-pl1Rk dd 46
+pl1Bk dd 31
+pl1Rk dd 18
 @ Turbo Keys for A, B, X, Y, L, R
 pl1Atk dd 0
 pl1Btk dd 0
@@ -49,20 +49,20 @@ pl1DRk dd 0
 @
 @ Player 2
 @ Input Device: 0 = UNPLUGGED, 1 = Keyboard/Gamepad
-pl2contrl db 0
+pl2contrl db 1
 @ Keys for Select, Start, Up, Down, Left, Right, X, A, L, Y, B, R
-pl2selk dd 0
-pl2startk dd 0
-pl2upk dd 0
-pl2downk dd 0
-pl2leftk dd 0
-pl2rightk dd 0
-pl2Xk dd 0
-pl2Ak dd 0
-pl2Lk dd 0
-pl2Yk dd 0
-pl2Bk dd 0
-pl2Rk dd 0
+pl2selk dd 78
+pl2startk dd 93
+pl2upk dd 72
+pl2downk dd 76
+pl2leftk dd 75
+pl2rightk dd 77
+pl2Xk dd 81
+pl2Ak dd 83
+pl2Lk dd 71
+pl2Yk dd 79
+pl2Bk dd 82
+pl2Rk dd 73
 @ Turbo Keys for A, B, X, Y, L, R
 pl2Atk dd 0
 pl2Btk dd 0
@@ -171,6 +171,11 @@ pl5DRk dd 0
 @ Change this value if you have input issues. Higher value = less sensitive.
 @ If your joystick is not being read at all, try 128 or other low values.
 joy_sensitivity dw 16384
+
+@
+@ What the Analog Sticks of a Gamepad Do (0 = Nothing, 1 = D-Pad, 2 = A/B/X/Y)
+LeftStick db 1
+RightStick db 0
 
 %ifdef __WIN32__
 @

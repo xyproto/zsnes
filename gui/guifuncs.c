@@ -522,6 +522,8 @@ void GUIRestoreVars(void)
     CheckValueBounds(&pl5contrl, 0, 1, 0, UB);
 
     CheckValueBounds(&joy_sensitivity, 0, 32767, 16384, UW);
+    CheckValueBounds(&LeftStick, STICK_OFF, STICK_ABXY, STICK_DPAD, UB);
+    CheckValueBounds(&RightStick, STICK_OFF, STICK_ABXY, STICK_OFF, UB);
 #ifdef __WIN32__
     CheckValueBounds(&MouseSensitivity, 1, 255, 1, UB);
 #endif

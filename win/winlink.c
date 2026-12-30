@@ -2279,8 +2279,6 @@ void drawscreenwin(void)
 #define PAD_FIRST_BUTTON (PAD_STICK_COUNT * PAD_STICK_CODES)
 
 static u4 const pad_bits[] = {
-    0x01000000, 0x02000000, 0x08000000, 0x04000000,
-    0x01000000, 0x02000000, 0x08000000, 0x04000000,
     0x00200000, 0x00100000,
     0x08000000, 0x04000000, 0x02000000, 0x01000000,
     0x10000000, 0x20000000,
@@ -2322,18 +2320,22 @@ static u4 ReadPad(int const pad, bool const bound)
     u4 bits = 0;
     u4 i;
 
-    for (i = 0; i < PAD_FIRST_BUTTON; i++) {
-        u4 const stick = bank + i / PAD_STICK_CODES * PAD_STICK_CODES;
+    for (i = 0; i < PAD_STICK_COUNT; i++) {
+        u4 const stick = bank + i * PAD_STICK_CODES;
+        u1 const* const on = pressed + stick;
 
-        if (pressed[bank + i] != 0 && KeyBindingUsers(stick, PAD_STICK_CODES) == 0) {
-            bits |= pad_bits[i];
+        if (KeyBindingUsers(stick, PAD_STICK_CODES) == 0) {
+            bits |= StickPadBits(i == 0 ? LeftStick : RightStick,
+                (on[0] != 0) - (on[1] != 0), (on[3] != 0) - (on[2] != 0), 0);
         }
     }
     if (bound) {
         return bits;
     }
-    for (; i < sizeof(pad_bits) / sizeof(*pad_bits); i++) {
-        if (pressed[bank + i] != 0 && KeyBindingUsers(bank + i, 1) == 0) {
+    for (i = 0; i < sizeof(pad_bits) / sizeof(*pad_bits); i++) {
+        u4 const code = bank + PAD_FIRST_BUTTON + i;
+
+        if (pressed[code] != 0 && KeyBindingUsers(code, 1) == 0) {
             bits |= pad_bits[i];
         }
     }
@@ -2601,9 +2603,58 @@ void WinUpdateDevices(void)
     }
 }
 
+static bool pad_click_ready;
+
+void GamepadHoldClicks(void)
+{
+    pad_click_ready = false;
+}
+
+static bool PadClick(void)
+{
+    bool down = false;
+    int i;
+
+    for (i = 0; i < PAD_COUNT; i++) {
+        if (XInputConnected[i] && xstate[i].Gamepad.wButtons & XINPUT_GAMEPAD_A) {
+            down = true;
+        }
+    }
+    if (!GUIOn2) {
+        pad_click_ready = false;
+    } else if (!down) {
+        pad_click_ready = true;
+    }
+    return down && pad_click_ready;
+}
+
+static void MovePointerWithSticks(void)
+{
+    static DWORD last;
+    DWORD const now = GetTickCount();
+    DWORD const ms = now - last;
+    int i;
+
+    last = now;
+    if (!GUIOn2) {
+        return;
+    }
+    for (i = 0; i < PAD_COUNT; i++) {
+        XINPUT_GAMEPAD const* const pad = &xstate[i].Gamepad;
+
+        if (XInputConnected[i]) {
+            MouseX += StickGUIMouseMotion(pad->sThumbLX, ms) + StickGUIMouseMotion(pad->sThumbRX, ms);
+            MouseY -= StickGUIMouseMotion(pad->sThumbLY, ms) + StickGUIMouseMotion(pad->sThumbRY, ms);
+        }
+    }
+    MouseX = min(max(MouseX, MouseMinX), MouseMaxX);
+    MouseY = min(max(MouseY, MouseMinY), MouseMaxY);
+}
+
 s4 GetMouseX(void)
 {
     InputRead();
+    MovePointerWithSticks();
     MouseX += ScaleGUIMouseMotion(WinMouseMoveX / MouseSensitivity, 256, WindowWidth);
 
     if (MouseX > MouseMaxX) {
@@ -2712,7 +2763,7 @@ s4 GetMouseButton(void)
         Moving = 0;
         initwinvideo();
     }
-    return ((int)MouseButton);
+    return (s4)(MouseButton | (PadClick() ? 1 : 0));
 }
 
 void SetMouseMinX(int MinX)
