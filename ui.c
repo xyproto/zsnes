@@ -18,6 +18,7 @@
 #include "input.h"
 #include "mmlib/mm.h"
 #include "ui.h"
+#include "zlog.h"
 #include "video/makevid.h"
 #include "video/procvid.h"
 #include "zpath.h"
@@ -556,6 +557,7 @@ void MultiMouseInit(void)
     }
 #endif
     MouseCount = ManyMouse_Init();
+    zlog("Mice: %d", MouseCount);
     if (MouseCount > 0 && verbose_mode) {
         printf("ManyMouse: %d mice detected.\n", MouseCount);
     }

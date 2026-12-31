@@ -371,6 +371,7 @@ static int SoundInit_ao_driver(const char* driver_name)
 
     {
         ao_info* di = ao_driver_info(driver_id);
+        zlog("Audio: %s, %u channels, %u Hz", di->name, (unsigned)driver_format.channels, (unsigned)driver_format.rate);
         if (verbose_mode) {
             printf("%s: %u channels, %u Hz\n", di->name, driver_format.channels, driver_format.rate);
         }
@@ -902,7 +903,7 @@ static void PipeWireStateChanged(void* userdata, enum pw_stream_state old,
     pthread_mutex_unlock(&pw_audio_mutex);
 
     if (state == PW_STREAM_STATE_ERROR && error && *error) {
-        fprintf(stderr, "PipeWire stream error: %s\n", error);
+        zlog_error("PipeWire stream error: %s\n", error);
     } else if (pw_stats_enabled) {
         fprintf(stderr, "PipeWire stream state: %s -> %s\n",
             pw_stream_state_as_string(old), pw_stream_state_as_string(state));

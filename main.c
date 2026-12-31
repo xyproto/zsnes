@@ -140,6 +140,7 @@ static void display_help(void)
     put_line("  -ks     Enable the KitchenSync");
 #endif
     put_line("  -l      Force LoROM");
+    put_line("  --log FILENAME  Write a log to this file");
     put_line("  -m      Disable GUI (Must specify ROM filename)");
     put_line("  -mc     Exit ZSNES when closing a movie (use with -zm)");
     put_line("  -md #   Dump Video (use with -zm)");
@@ -869,6 +870,15 @@ static void handle_params(int argc, char* argv[])
                     display_version();
                 } else if (!strcmp(argv[i], "--verbose")) {
                     verbose_mode = 1;
+                } else if (!strcmp(argv[i], "--log")) {
+                    i++;
+                    if (!argv[i] || !*argv[i]) {
+                        puts("--log needs a filename");
+                        zexit_error();
+                    }
+                    if (!zlog_to_file(argv[i])) {
+                        zexit_error();
+                    }
                 } else {
                     display_help();
                 }
@@ -951,9 +961,9 @@ int main(int const argc, char** const argv)
         atexit(ao_shutdown);
 #endif
         display_start_message();
+        zlog_start();
         handle_params(argc, argv);
 
-        zlog_open();
         atexit(ZCleanup);
         srand((unsigned)time(0));
 

@@ -1629,6 +1629,7 @@ BOOL InitJoystickInput(void)
     SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     ids = SDL_GetJoysticks(&num_joysticks);
     if (!ids || num_joysticks <= 0) {
+        zlog("No gamepads or joysticks");
         if (verbose_mode) {
             printf("No joysticks found.\n");
         }
