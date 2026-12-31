@@ -4,7 +4,7 @@
 #
 
 # The current version goes here, as the default value
-VERSION=${1:-'2.3.12'}
+VERSION=${1:-'2.3.13'}
 
 if [ -z "$1" ]; then
   echo "The current version is $VERSION, pass the new version as the first argument if you wish to change it"
@@ -33,6 +33,7 @@ VER_RE='[[:digit:]][[:digit:]]*\.[[:digit:]][[:digit:]]*\.[[:digit:]][[:digit:]]
 
 edit "s/Version: $VER_RE/Version: $VERSION/g" README.md
 edit "s/$VER_RE/$VERSION/g" ver.h man/zsnes.1 "$0"
+chmod +x "$0"
 
 # AppStream: software centres show this list, so add an entry rather than
 # rewriting one. Until the tag is pushed it is the development version.

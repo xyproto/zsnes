@@ -20,6 +20,7 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="2.3.13" date="2026-12-31" type="development"/>
     <release version="2.3.12" date="2026-12-27" type="development"/>
     <release version="2.3.11" date="2026-11-28" type="development"/>
     <release version="2.3.10" date="2026-11-23" type="development"/>
