@@ -38,6 +38,7 @@
 #include "ui.h"
 #include "ver.h"
 #include "zloader.h"
+#include "zlog.h"
 #include "zpath.h"
 
 #ifdef QT_DEBUGGER
@@ -952,6 +953,7 @@ int main(int const argc, char** const argv)
         display_start_message();
         handle_params(argc, argv);
 
+        zlog_open();
         atexit(ZCleanup);
         srand((unsigned)time(0));
 

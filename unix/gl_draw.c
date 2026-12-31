@@ -2,6 +2,7 @@
 #include "../link.h"
 #include "../video/copyvwin.h"
 #include "../video/filter.h"
+#include "../zlog.h"
 #include "cfg.h"
 #include "sdllink.h"
 #include <stdint.h>
@@ -79,13 +80,13 @@ int gl_start(int width, int height, int req_depth, int FullScreen)
     sdl_window = SDL_CreateWindow("ZSNES", SurfaceX, SurfaceY, flags);
     PlaceWindowOnMonitor(sdl_window);
     if (sdl_window == NULL) {
-        fprintf(stderr, "Could not create %dx%d-GL window.\n", SurfaceX, SurfaceY);
+        zlog_error("Could not create %dx%d-GL window.\n", SurfaceX, SurfaceY);
         return false;
     }
 
     gl_context = SDL_GL_CreateContext(sdl_window);
     if (gl_context == NULL) {
-        fprintf(stderr, "Could not create GL context: %s\n", SDL_GetError());
+        zlog_error("Could not create GL context: %s\n", SDL_GetError());
         return false;
     }
 
@@ -94,7 +95,7 @@ int gl_start(int width, int height, int req_depth, int FullScreen)
            a filtered picture only fills the rows the frame has. */
         glvidbuffer = (unsigned short*)calloc(512 * 512, sizeof(short));
         if (!glvidbuffer) {
-            fprintf(stderr, "Could not allocate the GL video buffer\n");
+            zlog_error("Could not allocate the GL video buffer\n");
             return false;
         }
     }

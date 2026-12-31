@@ -6,6 +6,7 @@
 #include "../video/copyvwin.h"
 #include "../video/crt.h"
 #include "../video/filter.h"
+#include "../zlog.h"
 #include "cfg.h"
 #include "sdllink.h"
 #include <stdint.h>
@@ -60,7 +61,7 @@ int sw_start(int width, int height, int req_depth, int FullScreen)
         sdl_window = SDL_CreateWindow("ZSNES", SurfaceX, SurfaceY, flags);
         PlaceWindowOnMonitor(sdl_window);
         if (sdl_window == NULL) {
-            fprintf(stderr, "Could not create %dx%d window: %s\n", SurfaceX, SurfaceY, SDL_GetError());
+            zlog_error("Could not create %dx%d window: %s\n", SurfaceX, SurfaceY, SDL_GetError());
             return 0;
         }
     }
@@ -68,7 +69,7 @@ int sw_start(int width, int height, int req_depth, int FullScreen)
     // Create a 16-bit RGB565 surface for the emulator to render into
     render_surface = SDL_CreateSurface(SurfaceX, SurfaceY, SDL_PIXELFORMAT_RGB565);
     if (render_surface == NULL) {
-        fprintf(stderr, "Could not create render surface: %s\n", SDL_GetError());
+        zlog_error("Could not create render surface: %s\n", SDL_GetError());
         return 0;
     }
 

@@ -42,6 +42,7 @@
 
 #define NUMCONV_FR4
 #include "numconv.h"
+#include "zlog.h"
 
 #ifndef __GNUC__
 #define strcasecmp stricmp
@@ -1146,6 +1147,15 @@ void loadROM(void)
 
     Header512 = false;
 
+    {
+        char const* name = ZCartName;
+        char const* const slash = strrchr(name, DIR_SLASH_C);
+
+        if (slash) {
+            name = slash + 1;
+        }
+        zlog(curromspace ? "Loaded %s (%u bytes)" : "Could not load %s (%u bytes)", name, (unsigned)curromspace);
+    }
     if (!curromspace) {
         return;
     }
@@ -2680,6 +2690,7 @@ _Noreturn void zexit_error(void)
 {
     if (!zexit_called) {
         zexit_called = true;
+        zlog("Stopped because of an error");
         if (debugger) {
             debug_exit(1);
         } else {

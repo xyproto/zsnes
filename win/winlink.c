@@ -26,6 +26,7 @@
 #include "../ui.h"
 #include "../video/copyvwin.h"
 #include "../video/sw_draw.h"
+#include "../zlog.h"
 #include "../zmovie.h"
 #include "c_winintrf.h"
 #include "cfg.h"
@@ -936,6 +937,7 @@ BOOL InitSound(void)
 
         SoundEnabled = 1;
         FirstSound = 0;
+        zlog("Audio: DirectSound, %d Hz", (int)wfx.nSamplesPerSec);
         return TRUE;
     } else {
         return FALSE;
@@ -1057,6 +1059,7 @@ BOOL ReInitSound(void)
 
         SoundEnabled = 1;
         FirstSound = 0;
+        zlog("Audio: DirectSound, %d Hz", (int)wfx.nSamplesPerSec);
         return TRUE;
     } else {
         return FALSE;
@@ -1607,6 +1610,9 @@ void initwinvideo(void)
         if (PrevRes == 0) {
             PrevRes = resolutn;
         }
+        zlog("Video mode %u: %dx%d%s, surface %dx%d, vsync %s, triple buffering %s, %s", (unsigned)cvidmode,
+            (int)WindowWidth, (int)WindowHeight, FullScreen ? " fullscreen" : "", (int)SurfaceX, (int)SurfaceY,
+            vsyncon ? "on" : "off", TripleBufferWin ? "on" : "off", CheckOGLMode() ? "OpenGL" : "DirectDraw");
     }
 
     if (((PrevStereoSound != StereoSound) || (PrevSoundQuality != SoundQuality)) && FirstSound != 1) {

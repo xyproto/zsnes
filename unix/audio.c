@@ -27,6 +27,7 @@
 #include "../gui/gui.h"
 #include "../link.h"
 #include "../ui.h"
+#include "../zlog.h"
 #include "../zmovie.h"
 #include "cfg.h"
 
@@ -878,6 +879,7 @@ static void PipeWireParamChanged(void* userdata, uint32_t id, const struct spa_p
 
     if (!pw_banner_shown) {
         pw_banner_shown = 1;
+        zlog("Audio: PipeWire, %d channels, %d Hz", (int)channels, (int)rate);
         if (verbose_mode) {
             printf("PipeWire audio: %u ch, %u Hz\n", channels, rate);
         }
@@ -1396,6 +1398,8 @@ static int SoundInit_sdl_once(void)
     sdl_audio_backlog = -1.0f;
 
     sound_sdl = true;
+    zlog("Audio: SDL (%s), %d channels, %d Hz, device %d Hz, %d frames", SDL_GetCurrentAudioDriver(), wanted.channels,
+        wanted.freq, device_spec.freq, device_frames);
     if (verbose_mode) {
         printf("SDL audio (%s): %u channels, %u Hz, device %d Hz / %d frames\n",
             SDL_GetCurrentAudioDriver(), wanted.channels, wanted.freq, device_spec.freq, device_frames);

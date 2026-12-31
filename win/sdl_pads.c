@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include "../zlog.h"
 #include "sdl_pads.h"
 
 #define MAX_DEVICES 32
@@ -81,7 +82,9 @@ static void OpenPad(SDL_JoystickID const id)
         if (SDL_IsGamepad(id) || MapUnknownJoystick(id)) {
             pads[i] = SDL_OpenGamepad(id);
             if (!pads[i]) {
-                fprintf(stderr, "Could not open gamepad: %s\n", SDL_GetError());
+                zlog_error("Could not open gamepad: %s\n", SDL_GetError());
+            } else {
+                zlog("Gamepad %d: %s", i, SDL_GetGamepadName(pads[i]));
             }
         }
         return;
@@ -124,7 +127,7 @@ bool SDLPadsInit(void)
     SDL_SetMainReady();
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
-        fprintf(stderr, "Could not initialize SDL gamepads: %s\n", SDL_GetError());
+        zlog_error("Could not initialize SDL gamepads: %s\n", SDL_GetError());
         return false;
     }
     SDL_SetJoystickEventsEnabled(false);

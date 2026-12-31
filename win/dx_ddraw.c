@@ -10,6 +10,7 @@
 #include "../c_intrf.h"
 #include "../intrf.h"
 #include "../link.h"
+#include "../zlog.h"
 #include "cfg.h"
 #include "winlink.h"
 
@@ -25,9 +26,21 @@ static LPDIRECTDRAWCLIPPER lpDDClipper = NULL;
 
 DDSURFACEDESC2 ddsd;
 
+static void lost_surface(void)
+{
+    static unsigned count = 0;
+
+    count++;
+    if (!(count & (count - 1))) {
+        zlog("The DirectDraw surface was lost (%u times)", count);
+    }
+}
+
 void DDrawError(void)
 {
     char message1[256];
+
+    zlog("DirectDraw could not draw to the screen");
 
     strcpy(message1,
         "Error drawing to the screen\nMake sure the device is not being used by another process");
@@ -108,26 +121,31 @@ void DDDrawScreen(void)
         }
         resolve_dest_rect(DD_Primary, &BlitArea, &dst);
         if (IDirectDrawSurface7_Blt(DD_Primary, &dst, AltSurface == 0 ? DD_CFB : DD_CFB16, &BlitArea, DDBLT_WAIT, NULL) == DDERR_SURFACELOST) {
+            lost_surface();
             IDirectDrawSurface7_Restore(DD_Primary);
         }
     } else if (FullScreen == 1) {
         if (TripleBufferWin == 1 || KitchenSync == 1 || (KitchenSyncPAL == 1 && totlines == 314)) {
             resolve_dest_rect(DD_BackBuffer, &BlitArea, &dst);
             if (IDirectDrawSurface7_Blt(DD_BackBuffer, &dst, DD_CFB, &BlitArea, DDBLT_WAIT, NULL) == DDERR_SURFACELOST) {
+                lost_surface();
                 IDirectDrawSurface7_Restore(DD_Primary);
             }
 
             if (IDirectDrawSurface7_Flip(DD_Primary, NULL, DDFLIP_WAIT) == DDERR_SURFACELOST) {
+                lost_surface();
                 IDirectDrawSurface7_Restore(DD_Primary);
             }
 
             if (KitchenSync == 1 || (KitchenSyncPAL == 1 && totlines == 314)) {
                 resolve_dest_rect(DD_BackBuffer, &BlitArea, &dst);
                 if (IDirectDrawSurface7_Blt(DD_BackBuffer, &dst, DD_CFB, &BlitArea, DDBLT_WAIT, NULL) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
 
                 if (IDirectDrawSurface7_Flip(DD_Primary, NULL, DDFLIP_WAIT) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
             }
@@ -201,6 +219,7 @@ DWORD LockSurface(void)
                 return (ddsd.lPitch);
             } else {
                 if (hRes == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                     IDirectDrawSurface7_Restore(DD_CFB);
                     Clear2xSaIBuffer();
@@ -223,6 +242,7 @@ DWORD LockSurface(void)
                 return (ddsd.lPitch);
             } else {
                 if (hRes == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                     IDirectDrawSurface7_Restore(DD_CFB16);
                     Clear2xSaIBuffer();
@@ -587,22 +607,27 @@ void clear_ddraw(void)
         if (TripleBufferWin == 1 && DD_BackBuffer != NULL) {
             if (DD_Primary != NULL) {
                 if (IDirectDrawSurface7_Blt(DD_BackBuffer, NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &ddbltfx) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
 
                 if (IDirectDrawSurface7_Flip(DD_Primary, NULL, DDFLIP_WAIT) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
 
                 if (IDirectDrawSurface7_Blt(DD_BackBuffer, NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &ddbltfx) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
 
                 if (IDirectDrawSurface7_Flip(DD_Primary, NULL, DDFLIP_WAIT) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
 
                 if (IDirectDrawSurface7_Blt(DD_BackBuffer, NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &ddbltfx) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
             }
@@ -614,6 +639,7 @@ void clear_ddraw(void)
                     }
                 }
                 if (IDirectDrawSurface7_Blt(DD_Primary, NULL, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT, &ddbltfx) == DDERR_SURFACELOST) {
+                    lost_surface();
                     IDirectDrawSurface7_Restore(DD_Primary);
                 }
             }

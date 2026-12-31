@@ -22,6 +22,7 @@
 #include "../video/filter.h"
 #include "../video/procvidc.h"
 #include "../zip/zpng.h"
+#include "../zlog.h"
 #include "../zmovie.h"
 #include "../zstate.h"
 #include "audio.h"
@@ -366,11 +367,11 @@ static void adjustMouseYScale(void)
 static bool GetMouseWindowSize(int* width, int* height)
 {
     if (!SDL_GetWindowSize(sdl_window, width, height)) {
-        fprintf(stderr, "Could not get mouse window size: %s\n", SDL_GetError());
+        zlog_error("Could not get mouse window size: %s\n", SDL_GetError());
         return false;
     }
     if (*width <= 0 || *height <= 0) {
-        fprintf(stderr, "Invalid mouse window size: %d x %d\n", *width, *height);
+        zlog_error("Invalid mouse window size: %d x %d\n", *width, *height);
         return false;
     }
     return true;
@@ -1655,10 +1656,11 @@ BOOL InitJoystickInput(void)
         if (SDL_IsGamepad(ids[i])) {
             GamepadInput[i] = SDL_OpenGamepad(ids[i]);
             if (!GamepadInput[i]) {
-                printf("Could not open gamepad %d: %s\n", i, SDL_GetError());
+                zlog_error("Could not open gamepad %d: %s\n", i, SDL_GetError());
                 continue;
             }
             JoystickID[i] = ids[i];
+            zlog("Gamepad %d: %s", i, SDL_GetGamepadName(GamepadInput[i]));
             if (verbose_mode) {
                 printf("Device %i %s (gamepad)\n", i, SDL_GetGamepadName(GamepadInput[i]));
             }
@@ -1669,13 +1671,14 @@ BOOL InitJoystickInput(void)
 
         JoystickInput[i] = SDL_OpenJoystick(ids[i]);
         if (!JoystickInput[i]) {
-            printf("Could not open joystick %d: %s\n", i, SDL_GetError());
+            zlog_error("Could not open joystick %d: %s\n", i, SDL_GetError());
             continue;
         }
         JoystickID[i] = ids[i];
         num_axes = SDL_GetNumJoystickAxes(JoystickInput[i]);
         num_buttons = SDL_GetNumJoystickButtons(JoystickInput[i]);
         num_hats = SDL_GetNumJoystickHats(JoystickInput[i]);
+        zlog("Joystick %d: %s", i, SDL_GetJoystickName(JoystickInput[i]));
         if (verbose_mode) {
             printf("Device %i %s\n", i, SDL_GetJoystickName(JoystickInput[i]));
             printf("  %i axis, %i buttons, %i hats\n", num_axes, num_buttons, num_hats);
@@ -1791,7 +1794,7 @@ int startgame(void)
 
     if (sdl_state == vid_null) {
         if (!SDL_Init(SDL_INIT_VIDEO)) {
-            fprintf(stderr, "Could not initialize SDL: %s", SDL_GetError());
+            zlog_error("Could not initialize SDL: %s", SDL_GetError());
             return FALSE;
         }
         sdl_state = vid_none;
@@ -2086,17 +2089,22 @@ void initwinvideo(void)
         /* Returning here would resume drawing into the destroyed window.
            The retry cannot loop: cvidmode is then already lastGoodMode. */
         if (lastGoodMode != ~0u && cvidmode != lastGoodMode) {
-            fprintf(stderr, "Video mode %u failed to start, reverting to %u\n",
+            zlog_error("Video mode %u failed to start, reverting to %u\n",
                 (unsigned)cvidmode, (unsigned)lastGoodMode);
             cvidmode = lastGoodMode;
             CurMode = ~0u; /* force the size recompute above to run again */
             initwinvideo();
             return;
         }
-        fprintf(stderr, "Could not start any video mode: %s\n", SDL_GetError());
+        zlog_error("Could not start any video mode: %s\n", SDL_GetError());
         zexit_error();
     }
     lastGoodMode = cvidmode;
+    if (newmode) {
+        zlog("Video mode %u: %ux%u%s, vsync %s, %s, SDL video driver %s", (unsigned)cvidmode, (unsigned)WindowWidth,
+            (unsigned)WindowHeight, FullScreen ? " fullscreen" : "", vsyncon ? "on" : "off",
+            UseLegacyGL() ? "OpenGL" : "SDL", SDL_GetCurrentVideoDriver());
+    }
 
     if (newmode == 1) {
 #ifdef __OPENGL__
@@ -2596,7 +2604,7 @@ void ZSnesFilterSoak(void)
         changeRes = 1;
         initwinvideo();
     }
-    fprintf(stderr, "SOAK %u %s mode=%u res=%u scan=%u bloom=%u\n", step,
+    zlog_error("SOAK %u %s mode=%u res=%u scan=%u bloom=%u\n", step,
         VideoFilterName(VideoFilterGet()), (unsigned)cvidmode,
         (unsigned)resolutn, (unsigned)sl_intensity, (unsigned)BloomLevel);
     step++;
