@@ -235,5 +235,5 @@ Additional old documentation:
 ### General info
 
 * License: GPL2
-* Version: 2.3.14
+* Version: 2.3.15
 * Fork author: Alexander F. Rødseth &lt;xyproto@archlinux.org&gt;
