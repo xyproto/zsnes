@@ -1979,10 +1979,6 @@ void drawscreenwin(void)
         return;
     }
 
-    if (!(pitch = LockSurface())) {
-        return;
-    }
-
     ScreenPtr = vidbuffer;
     ScreenPtr += 16 * 2 + 32 * 2 + 256 * 2;
 
@@ -2034,9 +2030,6 @@ void drawscreenwin(void)
         initwinvideo();
     }
 
-    SurfBufD = SurfBuf;
-    SURFDW = (DWORD*)&SurfBuf[0];
-
     if (!(KitchenSync || (KitchenSyncPAL && totlines == 314)) && Refresh != 0 && !ForceRefreshRate) {
         Refresh = 0;
         ReleaseDirectDraw();
@@ -2072,6 +2065,13 @@ void drawscreenwin(void)
         Clear2xSaIBuffer();
         clear_display();
     }
+
+    if (!(pitch = LockSurface())) {
+        return;
+    }
+
+    SurfBufD = SurfBuf;
+    SURFDW = (DWORD*)&SurfBuf[0];
 
     if (!HQMode) {
         if (SurfaceX == 256 && SurfaceY == 240) {
