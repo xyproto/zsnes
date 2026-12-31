@@ -214,7 +214,7 @@ CFLAGS += $(COMMON_FLAGS)
 # Preserve the original x87 behavior on 32-bit x86.
 ifeq ($(CPU)/$(BITS),x86/32)
 ifneq ($(ARCH),DARWIN)
-CFLAGS += -mno-sse -mno-sse2 -mfpmath=387
+CFLAGS += -mno-sse -mno-sse2
 endif
 endif
 # Darwin uses -dead_strip instead of GNU section GC.
