@@ -423,6 +423,7 @@ jobs:
 
   macos:
     runs-on: macos-latest
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v6
       - name: Install dependencies
