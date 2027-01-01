@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import zlib
 from enum import Enum
-from typing import List, Set, Dict, Optional, TextIO, Tuple
+from typing import List, Set, Optional, TextIO, Tuple
 from dataclasses import dataclass
 
 LINE_LENGTH = 262144
