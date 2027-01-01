@@ -18,9 +18,9 @@
 #include "input.h"
 #include "mmlib/mm.h"
 #include "ui.h"
-#include "zlog.h"
 #include "video/makevid.h"
 #include "video/procvid.h"
+#include "zlog.h"
 #include "zpath.h"
 #include "zstate.h"
 

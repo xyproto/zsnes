@@ -259,7 +259,7 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS* const info)
         ULONG_PTR const kind = info->ExceptionRecord->ExceptionInformation[0];
 
         crash_line("  %s address %p\n", kind == 8 ? "running code at" : kind == 1 ? "writing to"
-                                                                          : "reading from",
+                                                                                  : "reading from",
             (void*)info->ExceptionRecord->ExceptionInformation[1]);
     }
     count = CaptureStackBackTrace(0, 32, frames, NULL);
