@@ -83,6 +83,13 @@ static int sr_settings_applied = 0;
 static int sr_linear = -1;
 static int sr_vsync = -1;
 
+void sr_follow_fullscreen(bool const full)
+{
+    if (sr_fullscreen != -1) {
+        sr_fullscreen = full;
+    }
+}
+
 static void sr_ring_free(void)
 {
 #ifdef ZSNES_TEXTURE_RING

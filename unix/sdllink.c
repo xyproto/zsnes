@@ -232,6 +232,7 @@ static int UseOpenGL = 0;
    ZSNES_LEGACY_GL=1 asks for the old immediate-mode GL path instead. */
 int sr_start(int width, int height, int req_depth, int FullScreen);
 void sr_end(void);
+void sr_follow_fullscreen(bool full);
 void sr_clearwin(void);
 void sr_drawwin(void);
 int sr_vsync_on(void);
@@ -480,6 +481,23 @@ void InstallQuitSignalHandlers(void)
     sigaction(SIGTERM, &sa, NULL);
 }
 
+static void FollowWindowManager(SDL_WindowID const id)
+{
+    bool full;
+
+    if (!sdl_window || SDL_GetWindowID(sdl_window) != id) {
+        return;
+    }
+    full = (SDL_GetWindowFlags(sdl_window) & SDL_WINDOW_FULLSCREEN) != 0;
+    if (full == (GUIWFVID[cvidmode] != 0)) {
+        return;
+    }
+#ifdef __OPENGL__
+    sr_follow_fullscreen(full);
+#endif
+    SwitchFullScreen();
+}
+
 int Main_Proc(void)
 {
     SDL_Event event;
@@ -547,6 +565,10 @@ int Main_Proc(void)
             }
             break;
 #endif
+        case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+        case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+            FollowWindowManager(event.window.windowID);
+            break;
         case SDL_EVENT_KEY_DOWN:
             if ((event.key.key == SDLK_RETURN) && (event.key.mod & SDL_KMOD_ALT) && !event.key.repeat) {
                 SwitchFullScreen();
@@ -1814,7 +1836,7 @@ int startgame(void)
     else if (sdl_state == vid_gl) {
         if (UseLegacyGL()) {
             gl_end();
-        } else {
+        } else if (!UseOpenGL) {
             sr_end();
         }
     }
