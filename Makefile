@@ -226,6 +226,7 @@ endif
 
 WITH_OPENGL   := yes
 WITH_PNG      := yes
+WITH_TEXTURE_RING := yes
 WITH_SDL      := $(if $(filter $(ARCH),$(UNIXSDL_ARCHES)),yes,)
 WITH_PIPEWIRE :=
 WITH_AO       :=
